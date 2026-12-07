@@ -128,7 +128,7 @@
 接口、字段或业务规则发生变更时，必须同步更新所有出现处，至少包括：
 
 - `docs/需求规格说明书.md`、`docs/概要设计说明书.md`、`docs/详细设计说明书.md`
-- `docs/可行性分析报告.md`、`docs/数据库设计文档.md`、`docs/方案设计 proposal.md`
+- `docs/可行性分析报告.md`、`docs/数据库设计文档.md`、`docs/proposal.md`
 - `docs/api.md`、`docs/error_spec.md`、`docs/config.md`、`docs/部署说明.md`、`docs/test.md`
 - `docs/页面规划说明书.md`、`README.md`
 
