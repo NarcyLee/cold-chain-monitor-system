@@ -45,6 +45,7 @@
 ```text
 cold-chain-trace-system/
 ├── README.md                    # 本文件：仓库门面与快速指引
+├── AGENTS.md                    # 开发指引入口：边界、命令、约束、测试与规范
 ├── .gitignore                   # 排除 config.ini / venv / 缓存 / 日志
 ├── pyproject.toml               # ruff / black / isort 配置
 ├── cold_chain/                  # 后端服务源码（部署工作目录）
@@ -71,6 +72,7 @@ cold-chain-trace-system/
 
 | 文档 | 内容 |
 | --- | --- |
+| [`AGENTS.md`](AGENTS.md) | 开发指引入口：项目边界、脚本命令、开发约束、测试清单、编码规范、禁止事项 |
 | [`docs/research.md`](docs/research.md) | 调研报告：背景、同类方案对比、四维可行性、技术选型、范围边界 |
 | [`docs/可行性分析报告.md`](docs/可行性分析报告.md) | 独立可行性分析报告（技术/经济/操作/进度） |
 | [`docs/proposal.md`](docs/proposal.md) | 方案设计：五层架构、模块职责、业务数据流、规则判定逻辑 |
