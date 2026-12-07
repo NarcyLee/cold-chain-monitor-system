@@ -1,0 +1,67 @@
+# ===================================================================
+# 冷链两段溯源监测系统 .gitignore
+# 原则：本地私有配置、密钥、虚拟环境、缓存、日志一律不入库；
+#       配置模板 config.ini.example 与日志占位 .gitkeep 必须保留。
+# ===================================================================
+
+# 1. 本地实际配置与密钥（禁止入库）
+#    config.ini.example 为模板，文件名不同，不受此规则影响
+config.ini
+**/config.ini
+.env
+.env.*
+!**/.env.example
+
+# 2. 虚拟环境
+venv/
+.venv/
+env/
+ENV/
+**/venv/
+**/.venv/
+
+# 3. Python 字节码与缓存
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# 4. 测试 / 静态校验工具缓存
+.pytest_cache/
+**/.pytest_cache/
+.ruff_cache/
+**/.ruff_cache/
+.mypy_cache/
+**/.mypy_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# 5. 打包与构建产物
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# 6. 运行日志（保留目录占位文件）
+*.log
+logs/*
+!logs/.gitkeep
+**/logs/*
+!**/logs/.gitkeep
+
+# 7. 本地数据库文件
+*.db
+*.sqlite
+*.sqlite3
+
+# 8. 编辑器与操作系统文件
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# 9. 代理会话记忆与内部工作记录（不入库）
+.workbuddy/

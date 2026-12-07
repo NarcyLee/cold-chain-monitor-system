@@ -1,0 +1,38 @@
+; 配置模板：只含占位符与默认值，不含真实密钥；部署时复制为 config.ini
+[database]
+host = <DB_HOST>
+port = <DB_PORT>
+user = <DB_USER>
+password = ${DB_PASSWORD}
+database = cold_chain_demo
+charset = utf8mb4
+
+[threshold]
+cold_temp_upper = 8.00
+cold_temp_lower = 6.00
+cold_humidity_upper = 85.00
+cold_humidity_lower = 80.00
+vehicle_temp_upper = 10.00
+vehicle_temp_lower = 7.00
+vehicle_humidity_upper = 85.00
+vehicle_humidity_lower = 80.00
+
+[simulator]
+seed = 20261201
+interval_seconds = 5
+
+[dashboard]
+series_limit = 20
+refresh_seconds = 3
+
+[security]
+token_expire_hours = 2
+token_secret = <TOKEN_SECRET>
+
+[logging]
+business_log_target = mysql
+system_log_file = ./logs/system.log
+
+[server]
+host = 127.0.0.1
+port = 5000

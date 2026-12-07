@@ -1,0 +1,60 @@
+# ===================================================================
+# 冷链两段溯源监测系统 —— 静态校验工具配置
+# 对齐项目编码规范（NFR-07 / 需求规格说明书）：
+#   - 变量与函数 snake_case，类名 PascalCase，常量大写 SNAKE_CASE
+#   - 中文详细注释，分层清晰，同一逻辑仅一种实现
+# 本文件只配置工具行为，不声明依赖；依赖版本统一管理在 cold_chain/requirements.txt
+# ===================================================================
+
+[tool.ruff]
+# 行宽与 black 保持一致，避免格式化互相打架
+line-length = 88
+# Flask 3.0 要求 Python >= 3.8，按该版本检查语法与命名
+target-version = "py38"
+# 不扫描虚拟环境、缓存、构建产物
+exclude = [
+    ".git",
+    ".venv",
+    "venv",
+    "__pycache__",
+    ".pytest_cache",
+    ".ruff_cache",
+    "build",
+    "dist",
+]
+
+# 规则集：E/W 代码风格、F 错误检查、I 导入排序、N 命名规范
+# 其中 N 对应项目命名规范：snake_case / PascalCase / 大写常量
+select = ["E", "F", "W", "I", "N"]
+# E501 行宽交给 black 处理，避免与格式化冲突
+ignore = ["E501"]
+
+[tool.ruff.per-file-ignores]
+# 包初始化文件仅含文档字符串，不强制导入排序
+"__init__.py" = ["F401"]
+
+[tool.black]
+line-length = 88
+target-version = ["py38"]
+# 排除与其他工具相同的目录
+exclude = '''
+/(
+    \.git
+  | \.venv
+  | venv
+  | __pycache__
+  | \.pytest_cache
+  | \.ruff_cache
+  | build
+  | dist
+)/
+'''
+
+[tool.isort]
+# 与 black 完全兼容的排序风格
+profile = "black"
+line_length = 88
+# 按模块名排序，区分常量与类，便于阅读分层依赖
+case_sensitive = true
+known_first_party = ["common", "config", "model", "service", "route", "simulator"]
+skip = [".venv", "venv", "__pycache__", ".pytest_cache", ".ruff_cache", "build", "dist"]
