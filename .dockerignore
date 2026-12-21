@@ -1,0 +1,52 @@
+# Docker 构建上下文排除项（路线 B-4）
+# 只把 cold_chain/ 业务源码打进镜像，其余全部排除。
+
+# 版本控制与 IDE
+.git
+.gitignore
+.codebuddy
+.workbuddy
+.vscode
+.idea
+
+# 虚拟环境（依赖由 requirements.txt 在镜像内安装）
+venv/
+.venv/
+**/venv/
+**/.venv/
+
+# Python 缓存与测试产物
+__pycache__/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+.pytest_cache
+
+# 敏感配置：真实 config.ini 绝不进镜像（用 docker 模板 + 环境变量）
+config.ini
+**/config.ini
+
+# 前端依赖与构建产物（镜像只跑后端 API，静态资源已在 cold_chain/static）
+node_modules/
+e2e/pages/
+
+# 日志（运行时生成）
+logs/*
+!logs/.gitkeep
+
+# 质检照片上传目录（运行时生成，不进镜像）
+**/uploads/
+uploads/
+
+# 文档与第三方模板（不入镜像）
+docs/
+moban946/
+*.md
+
+# 压测/测试脚本（不入运行镜像）
+web-tests/
+loadtest/

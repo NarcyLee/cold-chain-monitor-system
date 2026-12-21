@@ -10,6 +10,7 @@ HTTP_STATUS_MAP = {
     1003: 403,
     1004: 404,
     1005: 500,
+    1006: 429,
     2001: 401,
     2002: 401,
     2003: 404,
@@ -24,6 +25,11 @@ HTTP_STATUS_MAP = {
     3006: 422,
     3007: 404,
     3008: 403,
+    3009: 404,
+    3010: 400,
+    3011: 400,
+    3012: 404,
+    3013: 409,
     4002: 400,
     4003: 404,
     4004: 422,
@@ -33,6 +39,19 @@ HTTP_STATUS_MAP = {
     5003: 404,
     5004: 404,
     5005: 403,
+    # 路线 A-3 质检照片上传模块
+    5006: 400,
+    5007: 413,
+    5008: 404,
+    6001: 404,
+    7001: 404,
+    7002: 409,
+    # FR-18 数据字典/参数配置模块
+    8001: 409,
+    8002: 404,
+    # FR-19 API 网关层
+    9001: 413,
+    9002: 403,
 }
 
 
@@ -135,4 +154,245 @@ class QualityRemarkRequiredError(BusinessError):
         super().__init__(5001, message)
 
 
-# TODO: 其余错误码异常类按 error_spec.md 表 1 逐步补齐
+class PathNotFoundError(BusinessError):
+    """1004 请求路径或方法不存在。"""
+
+    def __init__(self, message="请求路径或方法不存在"):
+        super().__init__(1004, message)
+
+
+class InternalServerError(BusinessError):
+    """1005 服务端内部错误。"""
+
+    def __init__(self, message="服务端内部错误"):
+        super().__init__(1005, message)
+
+
+class AccountNotFoundError(BusinessError):
+    """2003 账号不存在。"""
+
+    def __init__(self, message="账号不存在"):
+        super().__init__(2003, message)
+
+
+class AccountExistsError(BusinessError):
+    """2004 账号已存在（用户名冲突）。"""
+
+    def __init__(self, message="账号已存在"):
+        super().__init__(2004, message)
+
+
+class InvalidRoleError(BusinessError):
+    """2006 角色取值非法。"""
+
+    def __init__(self, message="角色取值非法"):
+        super().__init__(2006, message)
+
+
+class BatchExistsError(BusinessError):
+    """3004 批次编号重复。"""
+
+    def __init__(self, message="批次编号重复"):
+        super().__init__(3004, message)
+
+
+class BatchNotFoundError(BusinessError):
+    """3005 批次不存在。"""
+
+    def __init__(self, message="批次不存在"):
+        super().__init__(3005, message)
+
+
+class VehicleBindingError(BusinessError):
+    """3007 绑定车辆档案不存在或出库未绑定车辆。
+
+    注意：error_spec.md 表 1 标注该码对应 404 / 422 两种状态，统一映射表
+    HTTP_STATUS_MAP 取 404，此处严格按映射表赋值，不在本类中另指状态码。
+    """
+
+    def __init__(self, message="绑定车辆档案不存在或出库未绑定车辆"):
+        super().__init__(3007, message)
+
+
+class BatchFlowForbiddenError(BusinessError):
+    """3008 质检员无权修改批次流转数据（业务细分权限拦截）。"""
+
+    def __init__(self, message="质检员无权修改批次流转数据"):
+        super().__init__(3008, message)
+
+
+class TimeRangeError(BusinessError):
+    """4002 时间段参数不合法（格式错误或起始晚于结束）。"""
+
+    def __init__(self, message="时间段参数不合法"):
+        super().__init__(4002, message)
+
+
+class AlarmNotFoundError(BusinessError):
+    """4003 告警记录不存在。"""
+
+    def __init__(self, message="告警记录不存在"):
+        super().__init__(4003, message)
+
+
+class InvalidAlarmTypeError(BusinessError):
+    """4005 告警类型取值非法。"""
+
+    def __init__(self, message="告警类型取值非法"):
+        super().__init__(4005, message)
+
+
+class InvalidQualityResultError(BusinessError):
+    """5002 质检结论取值非法。"""
+
+    def __init__(self, message="质检结论取值非法"):
+        super().__init__(5002, message)
+
+
+class QualityCheckNotFoundError(BusinessError):
+    """5003 质检单不存在。"""
+
+    def __init__(self, message="质检单不存在"):
+        super().__init__(5003, message)
+
+
+class TraceBatchNotFoundError(BusinessError):
+    """5004 溯源批次编号不存在。"""
+
+    def __init__(self, message="溯源批次编号不存在"):
+        super().__init__(5004, message)
+
+
+class QualitySubmitForbiddenError(BusinessError):
+    """5005 当前角色不允许提交质检（业务细分权限拦截）。"""
+
+    def __init__(self, message="当前角色不允许提交质检"):
+        super().__init__(5005, message)
+
+
+class TransportRouteNotFoundError(BusinessError):
+    """3009 运输路线不存在。"""
+
+    def __init__(self, message="运输路线不存在"):
+        super().__init__(3009, message)
+
+
+class RouteStatusError(BusinessError):
+    """3010 运输路线状态非法（取值或流转不合法）。"""
+
+    def __init__(self, message="运输路线状态非法"):
+        super().__init__(3010, message)
+
+
+class ThresholdTemplateNotFoundError(BusinessError):
+    """3012 品类阈值模板不存在。"""
+
+    def __init__(self, message="品类阈值模板不存在"):
+        super().__init__(3012, message)
+
+
+class ThresholdTemplateExistsError(BusinessError):
+    """3013 品类阈值模板重复（同一品类已存在模板）。"""
+
+    def __init__(self, message="该品类阈值模板已存在"):
+        super().__init__(3013, message)
+
+
+class ReportRangeTooWideError(BusinessError):
+    """3011 报表导出范围过大（未收窄条件、时间跨度过长或批次数超限）。"""
+
+    def __init__(self, message="报表导出范围过大，请收窄批次或时间条件"):
+        super().__init__(3011, message)
+
+
+class NotificationNotFoundError(BusinessError):
+    """6001 通知不存在或不属于当前用户（统一口径，避免泄露他人通知是否存在）。"""
+
+    def __init__(self, message="通知不存在"):
+        super().__init__(6001, message)
+
+
+class RateLimitError(BusinessError):
+    """1006 请求过于频繁，触发简易限流（429）。"""
+
+    def __init__(self, retry_after=60):
+        # retry_after 仅用于提示，不参与 HTTP 响应头拼装，避免各模块自行指定头
+        self.retry_after = retry_after
+        super().__init__(1006, "请求过于频繁，请 %d 秒后重试" % retry_after)
+
+
+class EquipmentNotFoundError(BusinessError):
+    """7001 设备不存在（404）。"""
+
+    def __init__(self, message="设备不存在"):
+        super().__init__(7001, message)
+
+
+class EquipmentExistsError(BusinessError):
+    """7002 设备编号重复（409）。"""
+
+    def __init__(self, message="设备编号已存在"):
+        super().__init__(7002, message)
+
+
+class DictEntryExistsError(BusinessError):
+    """8001 字典条目重复（同类型+编码，409）。"""
+
+    def __init__(self, message="该字典条目已存在"):
+        super().__init__(8001, message)
+
+
+class ConfigKeyExistsError(BusinessError):
+    """8001 系统参数键重复（409）。"""
+
+    def __init__(self, message="该参数键已存在"):
+        super().__init__(8001, message)
+
+
+class DictEntryNotFoundError(BusinessError):
+    """8002 字典条目不存在（404）。"""
+
+    def __init__(self, message="字典条目不存在"):
+        super().__init__(8002, message)
+
+
+class ConfigNotFoundError(BusinessError):
+    """8002 系统参数不存在（404）。"""
+
+    def __init__(self, message="系统参数不存在"):
+        super().__init__(8002, message)
+
+
+class GatewayPayloadTooLargeError(BusinessError):
+    """9001 请求体超过网关上限（413）。"""
+
+    def __init__(self, message="请求体过大"):
+        super().__init__(9001, message)
+
+
+class GatewayBlockedError(BusinessError):
+    """9002 请求来源 IP 被网关黑名单拦截（403）。"""
+
+    def __init__(self, message="请求来源被拒绝"):
+        super().__init__(9002, message)
+
+
+class PhotoTypeError(BusinessError):
+    """5006 质检照片文件类型非法（400）。"""
+
+    def __init__(self, message="照片文件类型不支持，仅允许 jpg/jpeg/png/gif/webp"):
+        super().__init__(5006, message)
+
+
+class PhotoTooLargeError(BusinessError):
+    """5007 质检照片文件超过大小上限（413）。"""
+
+    def __init__(self, message="照片文件过大"):
+        super().__init__(5007, message)
+
+
+class PhotoNotFoundError(BusinessError):
+    """5008 质检照片不存在或不属于当前批次（404）。"""
+
+    def __init__(self, message="质检照片不存在"):
+        super().__init__(5008, message)

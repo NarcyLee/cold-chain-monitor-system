@@ -21,6 +21,7 @@ exclude = [
     ".ruff_cache",
     "build",
     "dist",
+    "node_modules",
 ]
 
 # 规则集：E/W 代码风格、F 错误检查、I 导入排序、N 命名规范
@@ -32,6 +33,11 @@ ignore = ["E501"]
 [tool.ruff.per-file-ignores]
 # 包初始化文件仅含文档字符串，不强制导入排序
 "__init__.py" = ["F401"]
+
+[tool.ruff.isort]
+# 与 [tool.isort] 的 known_first_party 保持一致，避免 ruff 与 isort 对
+# 第一方包的分组认知不同而导致 I001 反复互斥
+known-first-party = ["common", "config", "dto", "gateway", "logging_config", "metrics", "model", "route", "service", "simulator"]
 
 [tool.black]
 line-length = 88
@@ -47,6 +53,7 @@ exclude = '''
   | \.ruff_cache
   | build
   | dist
+  | node_modules
 )/
 '''
 
@@ -56,5 +63,37 @@ profile = "black"
 line_length = 88
 # 按模块名排序，区分常量与类，便于阅读分层依赖
 case_sensitive = true
-known_first_party = ["common", "config", "model", "service", "route", "simulator"]
-skip = [".venv", "venv", "__pycache__", ".pytest_cache", ".ruff_cache", "build", "dist"]
+known_first_party = ["common", "config", "dto", "gateway", "logging_config", "metrics", "model", "route", "service", "simulator"]
+skip = [".venv", "venv", "__pycache__", ".pytest_cache", ".ruff_cache", "build", "dist", "node_modules"]
+
+# ===================================================================
+# 测试覆盖率配置（pytest-cov / coverage.py）
+# 统计范围：cold_chain/ 下全部业务源码；排除虚拟环境、测试、缓存与报告产物
+# 运行入口：python coverage_report.py（详见脚本头部说明）
+# ===================================================================
+[tool.coverage.run]
+# 分支覆盖率：除行覆盖外，同时统计条件分支（NFR-07 质量要求）
+branch = true
+# 以 cold_chain 目录为统计根（conftest.py 已将 cold_chain/ 加入 sys.path）
+source = ["cold_chain"]
+omit = [
+    "*/venv/*",
+    "*/.venv/*",
+    "*/tests/*",
+    "*/__pycache__/*",
+    "htmlcov/*",
+]
+
+[tool.coverage.report]
+# 不计入覆盖率的行：显式排除标记、主入口保护、抽象占位
+exclude_lines = [
+    "pragma: no cover",
+    "if __name__ == .__main__.:",
+    "raise NotImplementedError",
+]
+show_missing = true
+precision = 2
+skip_covered = false
+
+[tool.coverage.html]
+directory = "htmlcov"

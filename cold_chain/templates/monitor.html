@@ -1,0 +1,99 @@
+{% extends "layout.html" %}
+{% block title %}温湿度看板 - 冷链溯源监测系统{% endblock %}
+{% block page_name %}温湿度看板{% endblock %}
+{% block content %}
+<div class="card mb-3">
+  <div class="card-body">
+    <div class="alert alert-info py-2 mb-3">
+      原始温湿度数据由仿真脚本生成，仅供查看，系统不提供人工录入或修改入口。
+    </div>
+    <form class="row g-2 align-items-end" id="filter-form">
+      <div class="col-auto">
+        <label class="form-label" for="batch-no">批次编号</label>
+        <input class="form-control form-control-sm" id="batch-no" required>
+      </div>
+      <div class="col-auto">
+        <label class="form-label" for="start-time">起始时间</label>
+        <input class="form-control form-control-sm" id="start-time" type="datetime-local">
+      </div>
+      <div class="col-auto">
+        <label class="form-label" for="end-time">结束时间</label>
+        <input class="form-control form-control-sm" id="end-time" type="datetime-local">
+      </div>
+      <div class="col-auto">
+        <button class="btn btn-sm btn-primary" type="submit">查询</button>
+      </div>
+      <div class="col-auto ms-auto">
+        <button class="btn btn-sm btn-outline-primary" type="button" id="export-btn" data-roles="admin,operator">导出报表</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<ul class="nav nav-tabs mb-3" id="view-tabs">
+  <li class="nav-item">
+    <button class="nav-link active" type="button" data-view="realtime">实时看板</button>
+  </li>
+  <li class="nav-item">
+    <button class="nav-link" type="button" data-view="history">历史曲线</button>
+  </li>
+</ul>
+
+<div id="view-realtime">
+  <div class="row g-3 mb-3">
+    <div class="col-md-4">
+      <div class="card"><div class="card-body">
+        <div class="text-muted small">最新温度</div>
+        <div class="h4 mb-0" id="latest-temp">-</div>
+      </div></div>
+    </div>
+    <div class="col-md-4">
+      <div class="card"><div class="card-body">
+        <div class="text-muted small">最新湿度</div>
+        <div class="h4 mb-0" id="latest-humidity">-</div>
+      </div></div>
+    </div>
+    <div class="col-md-4">
+      <div class="card"><div class="card-body">
+        <div class="text-muted small">采集时间</div>
+        <div class="mb-0" id="latest-time">-</div>
+      </div></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-body">
+      <div class="chart-box" id="realtime-chart"></div>
+    </div>
+  </div>
+</div>
+
+<div id="view-history" class="d-none">
+  <div class="card mb-3">
+    <div class="card-body">
+      <div class="chart-box" id="history-chart"></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-body">
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th scope="col">时间</th>
+              <th scope="col">温度(℃)</th>
+              <th scope="col">湿度(%)</th>
+              <th scope="col">来源</th>
+            </tr>
+          </thead>
+          <tbody id="history-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block page_scripts %}
+<script src="{{ url_for('static', filename='vendor/js/echarts.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/report.js') }}"></script>
+<script src="{{ url_for('static', filename='js/pages/monitor.js') }}"></script>
+{% endblock %}

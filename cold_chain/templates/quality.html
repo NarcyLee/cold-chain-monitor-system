@@ -1,0 +1,59 @@
+{% extends "layout.html" %}
+{% block title %}质检管理 - 冷链溯源监测系统{% endblock %}
+{% block page_name %}质检管理{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card">
+      <div class="card-body">
+        <h6 class="mb-3">提交质检结果</h6>
+        <div class="mb-3">
+          <label class="form-label" for="q-batch-no">批次编号</label>
+          <input class="form-control" id="q-batch-no">
+          <a href="#" class="small" id="q-view-link">查看批次全量信息</a>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="q-result">质检结论</label>
+          <select class="form-select" id="q-result">
+            <option value="pass">合格</option>
+            <option value="fail">不合格</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="q-remark">备注</label>
+          <textarea class="form-control" id="q-remark" rows="3"></textarea>
+          <div class="form-text">存在未处理告警且判合格时，备注为必填。</div>
+        </div>
+        <button class="btn btn-primary d-none" type="button" id="q-submit">提交质检</button>
+        <button class="btn btn-sm btn-outline-danger mt-2" type="button" id="q-export-pdf" data-roles="admin">导出质检报告PDF</button>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-body">
+        <h6 class="mb-3">质检单记录</h6>
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-2">
+            <thead>
+              <tr>
+                <th scope="col">批次编号</th>
+                <th scope="col">结论</th>
+                <th scope="col">备注</th>
+                <th scope="col">质检员</th>
+                <th scope="col">提交时间</th>
+              </tr>
+            </thead>
+            <tbody id="q-body"></tbody>
+          </table>
+        </div>
+        <div class="d-flex justify-content-end" id="pagination"></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block page_scripts %}
+<script src="{{ url_for('static', filename='js/report.js') }}"></script>
+<script src="{{ url_for('static', filename='js/pages/quality.js') }}"></script>
+{% endblock %}

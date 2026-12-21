@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}登录 - 冷链两段溯源监测系统{% endblock %}
+{% block body_class %}login-body{% endblock %}
+{% block body %}
+<div class="card login-card shadow">
+  <div class="card-body p-4">
+    <h1 class="h4 mb-1 text-center">冷链两段溯源监测系统</h1>
+    <p class="text-muted text-center mb-4">Web 管理端登录</p>
+    <form id="login-form" novalidate>
+      <div class="mb-3">
+        <label class="form-label" for="username">账号</label>
+        <input class="form-control" id="username" name="username"
+               autocomplete="username" required>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="password">密码</label>
+        <input class="form-control" id="password" name="password" type="password"
+               autocomplete="current-password" required>
+      </div>
+      <div class="alert alert-danger py-2 d-none" id="login-error" role="alert"></div>
+      <button class="btn btn-primary w-100" type="submit" id="login-submit">登录</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/pages/login.js') }}"></script>
+{% endblock %}

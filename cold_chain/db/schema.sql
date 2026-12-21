@@ -1,9 +1,16 @@
 -- 冷链两段溯源监测系统建表脚本（支持重复执行：先删后建）
 -- 字符集 utf8mb4，引擎 InnoDB；t_env_data 联合唯一索引兜底重复上报幂等
 
+DROP TABLE IF EXISTS t_gateway_access_log;
+DROP TABLE IF EXISTS t_system_config;
+DROP TABLE IF EXISTS t_data_dict;
+DROP TABLE IF EXISTS t_notification;
+DROP TABLE IF EXISTS t_threshold_template;
+DROP TABLE IF EXISTS t_transport_route;
 DROP TABLE IF EXISTS t_quality_check;
 DROP TABLE IF EXISTS t_alarm;
 DROP TABLE IF EXISTS t_env_data;
+DROP TABLE IF EXISTS t_equipment;
 DROP TABLE IF EXISTS t_transfer_record;
 DROP TABLE IF EXISTS t_batch;
 DROP TABLE IF EXISTS t_cold_storage;
@@ -30,7 +37,9 @@ CREATE TABLE t_operation_log (
     ip             VARCHAR(64)     DEFAULT NULL COMMENT '操作来源IP',
     created_at     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '操作时间',
     PRIMARY KEY (id),
-    KEY idx_created_at (created_at)
+    KEY idx_created_at (created_at),
+    KEY idx_operator_created (operator, created_at),
+    KEY idx_type_created (operation_type, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='操作日志表';
 
 CREATE TABLE t_cold_storage (
@@ -61,15 +70,64 @@ CREATE TABLE t_vehicle (
     UNIQUE KEY uk_plate_no (plate_no)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='冷链车辆档案表';
 
-CREATE TABLE t_batch (
-    id           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
-    batch_no     VARCHAR(64)     NOT NULL COMMENT '批次编号（唯一）',
-    product_name VARCHAR(128)    NOT NULL COMMENT '品名',
-    status       VARCHAR(32)     NOT NULL DEFAULT 'new' COMMENT '状态：new/in_storage/in_transit',
-    created_by   VARCHAR(64)     DEFAULT NULL COMMENT '创建人账号',
-    created_at   DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+-- 品类预警阈值模板：按品类预设温湿度阈值与滞环阈值，供新建批次自动套用。
+-- 阈值三级优先级为【批次覆盖 → 品类模板 → 档案兜底】，本表提供中间一级。
+CREATE TABLE t_threshold_template (
+    id               BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+    category         VARCHAR(64)     NOT NULL COMMENT '适用品类（唯一）',
+    alarm_upper      DECIMAL(6,2)    NOT NULL COMMENT '温度告警上限H_t',
+    hysteresis_lower DECIMAL(6,2)    NOT NULL COMMENT '温度滞环解除阈值L_t',
+    humidity_upper   DECIMAL(6,2)    NOT NULL COMMENT '湿度告警上限H_h',
+    humidity_lower   DECIMAL(6,2)    NOT NULL COMMENT '湿度滞环解除阈值L_h',
+    remark           VARCHAR(255)    DEFAULT NULL COMMENT '备注',
+    created_by       VARCHAR(64)     DEFAULT NULL COMMENT '创建人账号',
+    created_at       DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (id),
-    UNIQUE KEY uk_batch_no (batch_no)
+    UNIQUE KEY uk_category (category)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='品类预警阈值模板表';
+
+-- 冷链设备台账：温湿度采集设备档案、校准与维保、绑定测点/批次。
+-- 为不改动 t_env_data 核心表，设备与批次的关联用 current_batch_no 冗余字段表达，
+-- 溯源时按 batch_no 反查关联设备；原始数据仍只由仿真脚本写入。
+CREATE TABLE t_equipment (
+    id             BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+    code           VARCHAR(64)     NOT NULL COMMENT '设备编号（唯一）',
+    name           VARCHAR(128)    NOT NULL COMMENT '设备名称',
+    device_type    VARCHAR(32)     NOT NULL COMMENT '设备类型：sensor/gateway/recorder',
+    location       VARCHAR(128)    DEFAULT NULL COMMENT '安装位置',
+    zone           VARCHAR(64)     DEFAULT NULL COMMENT '所属库区（预留多库区扩展）',
+    supplier       VARCHAR(128)    DEFAULT NULL COMMENT '供应商',
+    calibrate_cycle_days INT       NOT NULL DEFAULT 365 COMMENT '校准周期（天）',
+    last_calibrated_at DATETIME    DEFAULT NULL COMMENT '上次校准时间',
+    maintenance_record VARCHAR(512) DEFAULT NULL COMMENT '维保记录摘要',
+    current_batch_no VARCHAR(64)   DEFAULT NULL COMMENT '当前绑定批次编号（冗余，便于溯源反查）',
+    status         VARCHAR(16)     NOT NULL DEFAULT 'active' COMMENT '状态：active/offline/fault/calibrating',
+    remark         VARCHAR(255)    DEFAULT NULL COMMENT '备注',
+    created_by     VARCHAR(64)     DEFAULT NULL COMMENT '创建人账号',
+    created_at     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_code (code),
+    KEY idx_status (status),
+    KEY idx_batch (current_batch_no)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='冷链设备台账表';
+
+CREATE TABLE t_batch (
+    id                   BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+    batch_no             VARCHAR(64)     NOT NULL COMMENT '批次编号（唯一）',
+    product_name         VARCHAR(128)    NOT NULL COMMENT '品名',
+    category             VARCHAR(64)     DEFAULT NULL COMMENT '品类：关联品类阈值模板，为空则仅档案兜底',
+    template_id          BIGINT UNSIGNED DEFAULT NULL COMMENT '套用的品类阈值模板主键（可空）',
+    override_temp_upper     DECIMAL(6,2) DEFAULT NULL COMMENT '批次覆盖-温度告警上限（优先于模板与档案）',
+    override_temp_lower     DECIMAL(6,2) DEFAULT NULL COMMENT '批次覆盖-温度滞环解除阈值',
+    override_humidity_upper DECIMAL(6,2) DEFAULT NULL COMMENT '批次覆盖-湿度告警上限',
+    override_humidity_lower DECIMAL(6,2) DEFAULT NULL COMMENT '批次覆盖-湿度滞环解除阈值',
+    status               VARCHAR(32)     NOT NULL DEFAULT 'new' COMMENT '状态：new/in_storage/in_transit',
+    created_by           VARCHAR(64)     DEFAULT NULL COMMENT '创建人账号',
+    created_at           DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_batch_no (batch_no),
+    KEY idx_status_created (status, created_at),
+    KEY idx_category (category)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='生鲜批次表';
 
 CREATE TABLE t_transfer_record (
@@ -81,7 +139,7 @@ CREATE TABLE t_transfer_record (
     operator       VARCHAR(64)     DEFAULT NULL COMMENT '操作人账号',
     created_at     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '操作时间',
     PRIMARY KEY (id),
-    KEY idx_batch (batch_no)
+    KEY idx_batch_created (batch_no, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='流转记录表';
 
 CREATE TABLE t_env_data (
@@ -106,7 +164,8 @@ CREATE TABLE t_alarm (
     confirmed_by  VARCHAR(64)     DEFAULT NULL COMMENT '确认人账号',
     confirmed_at  DATETIME        DEFAULT NULL COMMENT '确认时间',
     PRIMARY KEY (id),
-    KEY idx_batch_type_status (batch_no, alarm_type, status)
+    KEY idx_batch_type_status (batch_no, alarm_type, status),
+    KEY idx_status_triggered (status, triggered_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='告警记录表';
 
 CREATE TABLE t_quality_check (
@@ -117,5 +176,113 @@ CREATE TABLE t_quality_check (
     inspector  VARCHAR(64)     DEFAULT NULL COMMENT '质检员账号',
     created_at DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '提交时间',
     PRIMARY KEY (id),
-    KEY idx_batch (batch_no)
+    KEY idx_batch_created (batch_no, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='质检单表';
+
+CREATE TABLE t_quality_photo (
+    id         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+    batch_no   VARCHAR(64)     NOT NULL COMMENT '关联批次编号',
+    check_id   BIGINT UNSIGNED DEFAULT NULL COMMENT '可选关联质检单主键',
+    file_name  VARCHAR(128)    NOT NULL COMMENT '服务端生成的安全文件名',
+    file_path  VARCHAR(512)    NOT NULL COMMENT '相对项目根的落盘路径',
+    mime_type  VARCHAR(64)     DEFAULT NULL COMMENT '上传声明的 MIME 类型',
+    size_bytes INT UNSIGNED    DEFAULT NULL COMMENT '文件字节数',
+    uploader   VARCHAR(64)     DEFAULT NULL COMMENT '上传质检员账号',
+    created_at DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '上传时间',
+    PRIMARY KEY (id),
+    KEY idx_batch (batch_no),
+    KEY idx_check (check_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='质检照片元数据表';
+
+CREATE TABLE t_transport_route (
+    id                BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+    batch_no          VARCHAR(64)     NOT NULL COMMENT '关联转运批次编号',
+    origin            VARCHAR(128)    NOT NULL COMMENT '起点',
+    destination       VARCHAR(128)    NOT NULL COMMENT '终点',
+    waypoints         VARCHAR(512)    DEFAULT NULL COMMENT '途经点（逗号分隔）',
+    planned_departure DATETIME        DEFAULT NULL COMMENT '计划发车时间',
+    planned_arrival   DATETIME        DEFAULT NULL COMMENT '计划到达时间',
+    status            VARCHAR(16)     NOT NULL DEFAULT 'planned' COMMENT 'planned/in_progress/completed',
+    remark            VARCHAR(255)    DEFAULT NULL COMMENT '备注',
+    created_by        VARCHAR(64)     DEFAULT NULL COMMENT '创建人账号',
+    created_at        DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (id),
+    KEY idx_batch (batch_no),
+    KEY idx_status_created (status, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='运输路线表';
+
+CREATE TABLE t_notification (
+    id         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+    user_id    BIGINT UNSIGNED NOT NULL COMMENT '接收人用户主键',
+    username   VARCHAR(64)     NOT NULL COMMENT '接收人账号（冗余便于列表展示）',
+    alarm_id   BIGINT UNSIGNED NOT NULL COMMENT '关联告警主键',
+    batch_no   VARCHAR(64)     NOT NULL COMMENT '关联批次编号',
+    title      VARCHAR(128)    NOT NULL COMMENT '通知标题',
+    content    VARCHAR(512)    NOT NULL COMMENT '通知内容',
+    is_read    TINYINT         NOT NULL DEFAULT 0 COMMENT '0=未读，1=已读',
+    created_at DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    -- 以下为 FR-16 授权新增字段：追加在末尾并带默认值，原 9 字段定义保持不变，
+    -- 原有 INSERT（只写原字段）与既有通知接口不受影响。
+    category   VARCHAR(32)     NOT NULL DEFAULT 'alarm' COMMENT '通知分类：alarm/quality/system（FR-16）',
+    priority   VARCHAR(16)     NOT NULL DEFAULT 'normal' COMMENT '优先级：low/normal/high（FR-16）',
+    read_at    DATETIME        DEFAULT NULL COMMENT '实际已读时间，未读为 NULL（FR-16）',
+    PRIMARY KEY (id),
+    KEY idx_user_read (user_id, is_read, created_at),
+    KEY idx_alarm (alarm_id),
+    KEY idx_user_category (user_id, category, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='站内通知表（含 FR-16 分类/优先级/已读时间）';
+
+-- 数据字典（FR-18 授权新增）：集中维护系统枚举取值的中文说明，只读展示用。
+-- 不改变任何业务枚举的判定逻辑，仅提供术语说明与检索。
+CREATE TABLE t_data_dict (
+    id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+    dict_type   VARCHAR(64)     NOT NULL COMMENT '字典类型：role/batch_status/alarm_type/quality_result等',
+    code        VARCHAR(64)     NOT NULL COMMENT '字典编码（与业务枚举取值一致）',
+    label       VARCHAR(128)    NOT NULL COMMENT '中文名称',
+    description VARCHAR(512)    DEFAULT NULL COMMENT '说明',
+    sort_order  INT             NOT NULL DEFAULT 0 COMMENT '展示顺序',
+    enabled     TINYINT         NOT NULL DEFAULT 1 COMMENT '1=启用，0=停用',
+    remark      VARCHAR(255)    DEFAULT NULL COMMENT '备注',
+    created_by  VARCHAR(64)     DEFAULT NULL COMMENT '创建人账号',
+    created_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_type_code (dict_type, code),
+    KEY idx_type_enabled (dict_type, enabled, sort_order)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='数据字典表（FR-18，只读展示不改业务判定）';
+
+-- 系统参数配置（FR-18 授权新增）：集中展示/维护可配置参数的说明与当前值。
+-- 仅展示与维护，不接入现有业务判定逻辑（阈值/滞环/质检规则仍按原实现），
+-- value 为配置值的展示副本，避免改动 config.ini 与现有业务读取路径。
+CREATE TABLE t_system_config (
+    id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+    config_key    VARCHAR(128)    NOT NULL COMMENT '参数键（与 config.ini 键名一致）',
+    config_value  VARCHAR(255)    NOT NULL COMMENT '参数值展示副本',
+    config_group  VARCHAR(64)     NOT NULL COMMENT '参数分组：threshold/simulator/dashboard/security等',
+    description   VARCHAR(512)    DEFAULT NULL COMMENT '参数说明',
+    value_type    VARCHAR(16)     NOT NULL DEFAULT 'string' COMMENT '值类型：string/int/float/bool',
+    enabled       TINYINT         NOT NULL DEFAULT 1 COMMENT '1=启用，0=停用',
+    remark        VARCHAR(255)    DEFAULT NULL COMMENT '备注',
+    updated_by    VARCHAR(64)     DEFAULT NULL COMMENT '最后修改人账号',
+    created_at    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    updated_at    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_config_key (config_key),
+    KEY idx_group_enabled (config_group, enabled)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='系统参数配置表（FR-18，只读展示与维护，不接入业务判定）';
+
+-- API 网关访问日志（FR-19 授权新增）：前置拦截层记录的请求元数据。
+-- 仅记录元数据（追踪ID/方法/路径/IP/状态码/耗时），不记录请求体与 token。
+-- 默认写本地日志，access_log_target=database/both 时写本表；不改动任何既有业务表。
+CREATE TABLE t_gateway_access_log (
+    id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+    request_id  VARCHAR(64)     NOT NULL COMMENT '请求追踪 ID',
+    method      VARCHAR(16)     NOT NULL COMMENT 'HTTP 方法',
+    path        VARCHAR(255)    NOT NULL COMMENT '请求路径',
+    ip          VARCHAR(64)     DEFAULT NULL COMMENT '来源 IP',
+    status_code INT             NOT NULL DEFAULT 0 COMMENT '响应状态码',
+    cost_ms     INT             NOT NULL DEFAULT 0 COMMENT '处理耗时（毫秒）',
+    created_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录时间',
+    PRIMARY KEY (id),
+    KEY idx_created_at (created_at),
+    KEY idx_ip_created (ip, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='API 网关访问日志表（FR-19）';

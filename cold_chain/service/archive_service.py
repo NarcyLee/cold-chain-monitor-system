@@ -7,6 +7,7 @@ from common.exception import (
     ValidationError,
     VehicleExistsError,
 )
+from dto.archive_dto import ColdStorageDTO, VehicleDTO
 from model import archive_model
 from service.log_service import write_log
 
@@ -35,19 +36,22 @@ def validate_all_thresholds(data):
 
 
 def create_cold_storage(data, operator):
-    """新增冷库档案：校验阈值与编号唯一，写操作日志。"""
-    validate_all_thresholds(data)
-    if archive_model.get_cold_storage_by_code(data.get("code")):
+    """新增冷库档案：DTO 校验必填与数值，再校验阈值关系与编号唯一。"""
+    values = ColdStorageDTO.from_dict(data).values
+    validate_all_thresholds(values)
+    if archive_model.get_cold_storage_by_code(values["code"]):
         raise ColdStorageExistsError()
-    archive_model.insert_cold_storage(data)
-    write_log(operator, "create_cold_storage", data["code"], "")
-    return data
+    archive_model.insert_cold_storage(values)
+    write_log(operator, "create_cold_storage", values["code"], "")
+    return values
 
 
 def update_cold_storage(archive_id, fields, operator):
     """修改冷库档案：提交阈值时仍须满足大小关系。"""
-    if any(k in fields for k in ("alarm_upper", "hysteresis_lower",
-                                 "humidity_upper", "humidity_lower")):
+    if any(
+        k in fields
+        for k in ("alarm_upper", "hysteresis_lower", "humidity_upper", "humidity_lower")
+    ):
         validate_all_thresholds(fields)
     archive_model.update_cold_storage(archive_id, fields)
     write_log(operator, "update_cold_storage", f"id={archive_id}", "")
@@ -59,20 +63,28 @@ def list_cold_storages(filters, page, page_size):
     return archive_model.list_cold_storages(filters, page, page_size)
 
 
+def list_cold_storages_total(filters):
+    """冷库档案总数，供分页控件使用。"""
+    return archive_model.list_cold_storages_total(filters)
+
+
 def create_vehicle(data, operator):
-    """新增冷链车辆档案：校验阈值与车牌唯一，写操作日志。"""
-    validate_all_thresholds(data)
-    if archive_model.get_vehicle_by_plate(data.get("plate_no")):
+    """新增冷链车辆档案：DTO 校验必填与数值，再校验阈值关系与车牌唯一。"""
+    values = VehicleDTO.from_dict(data).values
+    validate_all_thresholds(values)
+    if archive_model.get_vehicle_by_plate(values["plate_no"]):
         raise VehicleExistsError()
-    archive_model.insert_vehicle(data)
-    write_log(operator, "create_vehicle", data["plate_no"], "")
-    return data
+    archive_model.insert_vehicle(values)
+    write_log(operator, "create_vehicle", values["plate_no"], "")
+    return values
 
 
 def update_vehicle(vehicle_id, fields, operator):
     """修改冷链车辆档案：提交阈值时仍须满足大小关系。"""
-    if any(k in fields for k in ("alarm_upper", "hysteresis_lower",
-                                 "humidity_upper", "humidity_lower")):
+    if any(
+        k in fields
+        for k in ("alarm_upper", "hysteresis_lower", "humidity_upper", "humidity_lower")
+    ):
         validate_all_thresholds(fields)
     archive_model.update_vehicle(vehicle_id, fields)
     write_log(operator, "update_vehicle", f"id={vehicle_id}", "")
@@ -82,3 +94,8 @@ def update_vehicle(vehicle_id, fields, operator):
 def list_vehicles(filters, page, page_size):
     """冷链车辆档案列表。"""
     return archive_model.list_vehicles(filters, page, page_size)
+
+
+def list_vehicles_total(filters):
+    """车辆档案总数，供分页控件使用。"""
+    return archive_model.list_vehicles_total(filters)

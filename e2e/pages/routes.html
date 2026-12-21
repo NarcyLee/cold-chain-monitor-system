@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>运输路线 - 冷链溯源监测系统</title>
+  <link rel="stylesheet" href="/static/vendor/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body class="app-body">
+
+<header class="app-topbar">
+  <div class="app-topbar-brand">冷链两段溯源监测系统</div>
+  <div class="app-topbar-right">
+    <a class="app-bell" href="/notifications" aria-label="站内通知" data-roles="all">
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
+        <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+      </svg>
+      <span class="app-bell-badge d-none" id="notify-badge">0</span>
+    </a>
+    <span class="app-user" id="current-user">-</span>
+    <button class="btn btn-sm btn-outline-light" type="button" id="logout-btn">退出登录</button>
+  </div>
+</header>
+<div class="app-shell">
+  <nav class="app-sidebar" id="app-sidebar" aria-label="主导航">
+    <a class="app-nav-link" href="/dashboard" data-roles="all">生命周期看板</a>
+    <a class="app-nav-link" href="/batches" data-roles="all">批次管理</a>
+    <a class="app-nav-link" href="/monitor" data-roles="all">温湿度看板</a>
+    <a class="app-nav-link" href="/alarms" data-roles="all">告警管理</a>
+    <a class="app-nav-link" href="/trace" data-roles="all">溯源查询</a>
+    <a class="app-nav-link" href="/routes" data-roles="all">运输路线</a>
+    <a class="app-nav-link" href="/quality" data-roles="inspector,admin">质检管理</a>
+    <a class="app-nav-link" href="/accounts" data-roles="admin">账号与日志</a>
+    <a class="app-nav-link" href="/archives" data-roles="admin">基础档案</a>
+    <a class="app-nav-link" href="/thresholds" data-roles="admin">阈值模板</a>
+    <a class="app-nav-link" href="/equipment" data-roles="all">设备台账</a>
+    <a class="app-nav-link" href="/statistics" data-roles="all">统计报表</a>
+    <a class="app-nav-link" href="/audit" data-roles="admin">审计分析</a>
+    <a class="app-nav-link" href="/dictionary" data-roles="all">数据字典</a>
+    <a class="app-nav-link" href="/gateway" data-roles="admin">API 网关</a>
+  </nav>
+  <main class="app-content">
+    <nav aria-label="面包屑">
+      <ol class="breadcrumb">
+        <li class="breadcrumb-item active" aria-current="page">运输路线</li>
+      </ol>
+    </nav>
+    
+<div class="card mb-3">
+  <div class="card-body">
+    <form class="row g-2 align-items-end" id="filter-form">
+      <div class="col-auto">
+        <label class="form-label" for="filter-batch">批次编号</label>
+        <input class="form-control form-control-sm" id="filter-batch">
+      </div>
+      <div class="col-auto">
+        <label class="form-label" for="filter-status">状态</label>
+        <select class="form-select form-select-sm" id="filter-status">
+          <option value="">全部</option>
+          <option value="planned">计划</option>
+          <option value="in_progress">运输中</option>
+          <option value="completed">已完成</option>
+        </select>
+      </div>
+      <div class="col-auto">
+        <button class="btn btn-sm btn-primary" type="submit">查询</button>
+      </div>
+      <div class="col-auto ms-auto">
+        <button class="btn btn-sm btn-success d-none" type="button" id="create-btn">新增路线</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-body">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-2">
+        <thead>
+          <tr>
+            <th scope="col">批次编号</th>
+            <th scope="col">起点</th>
+            <th scope="col">终点</th>
+            <th scope="col">途经点</th>
+            <th scope="col">状态</th>
+            <th scope="col">创建人</th>
+            <th scope="col" class="text-end">操作</th>
+          </tr>
+        </thead>
+        <tbody id="route-body"></tbody>
+      </table>
+    </div>
+    <div class="d-flex justify-content-end" id="pagination"></div>
+  </div>
+</div>
+
+<div class="modal fade" id="create-modal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">新增运输路线</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label" for="route-batch">批次编号（须为转运中批次）</label>
+            <input class="form-control" id="route-batch">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="route-origin">起点</label>
+            <input class="form-control" id="route-origin">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="route-destination">终点</label>
+            <input class="form-control" id="route-destination">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="route-waypoints">途经点（逗号分隔）</label>
+            <input class="form-control" id="route-waypoints">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="route-departure">计划发车时间</label>
+            <input class="form-control" id="route-departure" type="datetime-local">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="route-arrival">计划到达时间</label>
+            <input class="form-control" id="route-arrival" type="datetime-local">
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="route-remark">备注</label>
+            <input class="form-control" id="route-remark">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" type="button" data-bs-dismiss="modal">取消</button>
+        <button class="btn btn-primary" type="button" id="create-submit">提交</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+  </main>
+</div>
+
+<script src="/static/vendor/js/bootstrap.bundle.min.js"></script>
+<script src="/static/js/request.js"></script>
+<script src="/static/js/common.js"></script>
+
+<script>window.App.initLayout();</script>
+
+<script src="/static/js/pages/routes.js"></script>
+
+
+</body>
+</html>

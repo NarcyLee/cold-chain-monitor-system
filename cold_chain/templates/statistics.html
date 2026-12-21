@@ -1,0 +1,96 @@
+{% extends "layout.html" %}
+{% block title %}统计报表中心 - 冷链溯源监测系统{% endblock %}
+{% block page_name %}统计报表中心{% endblock %}
+{% block content %}
+{# 统计报表中心：跨批次聚合统计，全角色只读，不改变任何业务状态 #}
+<div class="row g-3 mb-3" id="stat-cards">
+  <div class="col-md-2">
+    <div class="card"><div class="card-body">
+      <div class="text-muted small">批次总数</div>
+      <div class="h4 mb-0" id="stat-batch-total">-</div>
+    </div></div>
+  </div>
+  <div class="col-md-2">
+    <div class="card"><div class="card-body">
+      <div class="text-muted small">告警总数</div>
+      <div class="h4 mb-0" id="stat-alarm-total">-</div>
+    </div></div>
+  </div>
+  <div class="col-md-2">
+    <div class="card"><div class="card-body">
+      <div class="text-muted small">待处理告警</div>
+      <div class="h4 mb-0" id="stat-alarm-pending">-</div>
+    </div></div>
+  </div>
+  <div class="col-md-2">
+    <div class="card"><div class="card-body">
+      <div class="text-muted small">质检合格率</div>
+      <div class="h4 mb-0" id="stat-pass-rate">-</div>
+    </div></div>
+  </div>
+  <div class="col-md-2">
+    <div class="card"><div class="card-body">
+      <div class="text-muted small">平均温度</div>
+      <div class="h4 mb-0" id="stat-avg-temp">-</div>
+    </div></div>
+  </div>
+  <div class="col-md-2">
+    <div class="card"><div class="card-body">
+      <div class="text-muted small">平均湿度</div>
+      <div class="h4 mb-0" id="stat-avg-humidity">-</div>
+    </div></div>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body">
+    <form class="row g-2 align-items-end" id="stat-filter-form">
+      <div class="col-auto">
+        <label class="form-label" for="stat-start">起始日期</label>
+        <input class="form-control form-control-sm" type="date" id="stat-start">
+      </div>
+      <div class="col-auto">
+        <label class="form-label" for="stat-end">结束日期</label>
+        <input class="form-control form-control-sm" type="date" id="stat-end">
+      </div>
+      <div class="col-auto">
+        <button class="btn btn-sm btn-primary" type="submit">应用筛选</button>
+      </div>
+      <div class="col-auto">
+        <button class="btn btn-sm btn-outline-secondary" type="button" id="stat-reset">重置</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card h-100"><div class="card-body">
+      <h6 class="card-title">分组统计</h6>
+      <label class="form-label small" for="stat-dimension">统计维度</label>
+      <select class="form-select form-select-sm mb-3" id="stat-dimension">
+        <option value="batch_status">批次状态</option>
+        <option value="category">品类</option>
+        <option value="cold_storage">入库冷库</option>
+        <option value="alarm_type">告警类型</option>
+        <option value="quality_result">质检结论</option>
+        <option value="daily_trend">按日趋势</option>
+      </select>
+      <div class="chart-box" id="stat-group-chart" style="height:300px;"></div>
+    </div></div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100"><div class="card-body">
+      <h6 class="card-title">批次新建趋势</h6>
+      <div class="chart-box" id="stat-trend-chart" style="height:300px;"></div>
+      <p class="text-muted small mb-0 mt-2">
+        所有数据均由现有批次、告警、质检与温湿度记录实时聚合，纯只读展示，
+        不修改任何批次状态与原始数据。
+      </p>
+    </div></div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/pages/statistics.js') }}"></script>
+{% endblock %}

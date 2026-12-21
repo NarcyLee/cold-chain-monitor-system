@@ -1,0 +1,22 @@
+{
+  "name": "cold-chain-trace-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "冷链两段溯源监测系统 Web 前端静态校验工程",
+  "scripts": {
+    "lint:js": "eslint \"cold_chain/static/js/**/*.js\"",
+    "lint:html": "htmlhint \"cold_chain/templates/**/*.html\"",
+    "lint": "npm run lint:js && npm run lint:html",
+    "test:web": "node --test web-tests/*.test.js",
+    "e2e:render": "node e2e/render-templates.mjs",
+    "e2e": "node e2e/render-templates.mjs && node e2e/run-e2e.mjs",
+    "e2e:ui": "node node_modules/@playwright/test/cli.js test --ui"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.49.1",
+    "eslint": "8.57.0",
+    "eslint-plugin-vue": "^9.32.0",
+    "htmlhint": "1.1.4",
+    "vue-eslint-parser": "^9.4.3"
+  }
+}

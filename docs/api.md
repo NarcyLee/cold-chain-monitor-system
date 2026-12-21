@@ -4,11 +4,11 @@
 
 ### 1.1 编写目的
 
-本文档定义系统后端 HTTP 接口的请求格式、响应结构、状态码、业务错误码与权限要求，作为前端页面、温湿度仿真数据接入与后端实现之间的对接标准。接口总数与路径沿用《方案设计》表 3 及《概要设计说明书》表 5，共 25 个；权限口径沿用《需求规格说明书》表 8。文档中未明确的参数与取值以既有正式报告为准。
+本文档定义系统后端 HTTP 接口的请求格式、响应结构、状态码、业务错误码与权限要求，作为前端页面、温湿度仿真数据接入与后端实现之间的对接标准。接口总数与路径沿用《方案设计》表 3 及《概要设计说明书》表 5：原 50 个（含品类阈值模板管理 5 个、批次看板 3 个只读、质检报告 PDF 接口 43 与设备台账 7 个接口）保持不变；人工授权新增统计报表中心 3 个只读接口（接口 51～53，FR-15）、操作日志审计分析 3 个管理员只读接口（接口 54～56，FR-16）与站内通知增强 3 个只读/标记接口（接口 57～59，FR-17）、数据字典与参数配置 7 个接口（接口 60～66，FR-18）与 API 网关管理 2 个只读接口（接口 67～68，FR-19）、全链路溯源报告 PDF 1 个接口（接口 69，路线 C）、扫码批次查询 1 个接口（接口 70，路线 A-1）、质检照片上传 2 个接口（接口 71 上传仅质检员、接口 72 查询质检员与管理员，路线 A-3），合计 72 个。权限口径沿用《需求规格说明书》表 8。文档中未明确的参数与取值以既有正式报告为准。
 
 ### 1.2 适用范围
 
-本文档适用于 Web 管理端全部 25 个接口，涵盖认证、账号、日志、档案、批次、温湿度、看板、告警、质检与溯源。温湿度仿真脚本不通过 HTTP 接口写入数据，以独立进程直接写库，不在本文档范围内；架构预留的真实传感器接入接口以 `t_env_data.source` 字段区分数据来源，当前演示阶段不启用。
+本文档适用于 Web 管理端全部 72 个接口（原 50 个 + 统计报表中心 3 个 + 审计分析 3 个 + 通知增强 3 个 + 字典与配置 7 个 + API 网关管理 2 个 + 全链路溯源报告 PDF 1 个 + 扫码批次查询 1 个 + 质检照片上传 2 个），涵盖认证、账号、日志、档案、批次、温湿度、看板、告警、质检、溯源、品类阈值模板、统计报表中心、操作日志审计分析、站内通知增强、数据字典/参数配置、API 网关管理、全链路溯源报告导出、扫码批次查询与质检照片上传。温湿度仿真脚本不通过 HTTP 接口写入数据，以独立进程直接写库，不在本文档范围内；架构预留的真实传感器接入接口以 `t_env_data.source` 字段区分数据来源，当前演示阶段不启用。
 
 ### 1.3 接口基线
 
@@ -69,7 +69,11 @@
 | `source` | `simulate` / `sensor` | 仿真生成 / 传感器采集（预留） |
 | `alarm_type` | `temp` / `humidity` | 温度告警 / 湿度告警 |
 | `status`（告警） | `pending` / `confirmed` | 未处理 / 已确认 |
+| `status`（运输路线） | `planned` / `in_progress` / `completed` | 计划 / 运输中 / 已完成 |
 | `result` | `pass` / `fail` | 合格 / 不合格 |
+| `threshold_source` | `batch_override` / `template` / `archive` | 批次生效阈值三级来源：批次覆盖（override_*）/ 品类阈值模板 / 档案兜底 |
+| `device_type` | `sensor` / `gateway` / `recorder` | 采集设备类型：传感器 / 网关 / 记录仪 |
+| `status`（设备） | `active` / `offline` / `fault` / `calibrating` | 设备状态：在用 / 离线 / 故障 / 校准中 |
 
 前端下拉选项、状态文案与颜色映射均以本表为准，不在页面中另设口径。
 
@@ -131,6 +135,12 @@
 | 3006 | 批次流转状态顺序不符 | 422 |
 | 3007 | 绑定车辆档案不存在或出库未绑定车辆 | 404 / 422 |
 | 3008 | 质检员无权修改批次流转数据 | 403 |
+| 3009 | 运输路线不存在 | 404 |
+| 3010 | 运输路线状态非法 | 400 |
+| 3011 | 报表导出范围过大（未收窄条件、跨度超限或批次过多） | 400 |
+| 3012 | 品类阈值模板不存在 | 404 |
+| 3013 | 该品类阈值模板已存在 | 409 |
+| 6001 | 通知不存在或不属于当前用户 | 404 |
 | 4002 | 时间段参数不合法（格式错误或起始晚于结束） | 400 |
 | 4003 | 告警记录不存在 | 404 |
 | 4004 | 告警已确认，不可重复确认 | 422 |
@@ -183,6 +193,27 @@
 | 23 | 质检提交 | 不可 | 不可 | 可 |
 | 24 | 质检查询 | 只读 | 不可 | 只读 |
 | 25 | 溯源查询 | 只读 | 只读 | 只读 |
+| 26～29 | 运输路线 | 可 | 可 | 只读 |
+| 30 | 报表导出 | 可 | 可 | 不可 |
+| 31～34 | 站内通知 | 可（仅本人） | 可（仅本人） | 可（仅本人） |
+| 35 | 品类阈值模板列表 | 可 | 不可 | 不可 |
+| 36 | 品类阈值模板新增 | 可 | 不可 | 不可 |
+| 37 | 品类阈值模板详情 | 可 | 不可 | 不可 |
+| 38 | 品类阈值模板修改 | 可 | 不可 | 不可 |
+| 39 | 批次生效阈值查询 | 只读 | 只读 | 只读 |
+| 40 | 批次状态分布统计 | 只读 | 只读 | 只读 |
+| 41 | 看板批次筛选分页 | 只读 | 只读 | 只读 |
+| 42 | 批次状态时间线 | 只读 | 只读 | 只读 |
+| 43 | 质检报告 PDF 导出 | 可 | 可 | 不可 |
+| 44 | 设备台账分页列表 | 只读 | 只读 | 只读 |
+| 45 | 新增设备 | 可 | 不可 | 不可 |
+| 46 | 修改设备 | 可 | 不可 | 不可 |
+| 47 | 设备详情 | 只读 | 只读 | 只读 |
+| 48 | 校准到期提醒 | 只读 | 只读 | 只读 |
+| 49 | 采集质量统计 | 只读 | 只读 | 只读 |
+| 50 | 按批次反查设备（溯源联动） | 只读 | 只读 | 只读 |
+
+> 说明：接口 40～42 为批次生命周期看板的只读可视化接口，属 FR-05 的展示增强，不改变批次三态枚举、不新增状态流转业务；全部角色只读。接口 43 为质检报告 PDF 导出，仅管理员与仓库操作员可导出，质检员被拦截并返回 1003。接口 44～50 为冷链设备台账：查询类（44、47～50）全部角色只读，维护类（45、46）仅管理员，越权返回 1003 并留日志。
 
 越权访问由后端拦截并返回 `403`（错误码 `1003` 或对应模块错误码），同时写入越权日志；前端隐藏入口仅作辅助，不作为权限控制依据。
 
@@ -596,6 +627,30 @@
 
 **错误响应**：404 / 3005；401 / 1002。
 
+#### 5.5.6 GET /api/batches/lookup/<batch_no>（接口 70，路线 A-1）
+
+**说明**：扫码质检轻量查询，按批次编号精确匹配并返回扫码填充所需字段（不返回阈值覆盖等内部字段）。与列表接口 5.5.4 的模糊查询、详情接口 5.5.5 的主键查询区分。**允许角色**：全部角色（只读）。批次不存在抛 3005。
+
+**路径参数**：`batch_no`（批次编号，必填，长度 1～64，可含需 URI 编码的字符）。
+
+**成功响应** 200
+
+```json
+{
+  "code": 0,
+  "message": "success",
+  "data": {
+    "batch_no": "B20260001",
+    "product_name": "苹果",
+    "category": "水果",
+    "status": "in_storage",
+    "created_at": "2026-12-01T10:00:00"
+  }
+}
+```
+
+**错误响应**：400 / 1001（编号缺失或超长）；404 / 3005（批次不存在）；401 / 1002。
+
 ### 5.6 温湿度监测模块
 
 #### 5.6.1 GET /api/env-data
@@ -773,6 +828,50 @@
 
 **错误响应**：401 / 1002；403 / 1003。
 
+#### 5.8.3 POST /api/quality-photos（接口 71，路线 A-3）
+
+**说明**：上传质检照片（multipart/form-data），仅质检员可上传。文件字段 `file`，表单字段 `batch_no`（必填）、`check_id`（可选，关联质检单主键）。服务端做类型白名单（jpg/jpeg/png/gif/webp）、大小上限（默认 1MB，须小于网关 2MB 上限）、安全文件名（uuid 重新生成，不使用客户端原始文件名防路径穿越）；批次不存在抛 3005。不改变质检结论、三态与现有质检接口。图片二进制落本地目录，静态访问路径见响应 `file_path`。
+
+**请求**：`Content-Type: multipart/form-data`
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| file | file | 是 | 图片文件，类型白名单内、不超过大小上限 |
+| batch_no | string | 是 | 关联批次编号 |
+| check_id | int | 否 | 关联质检单主键 |
+
+**成功响应** 200
+
+```json
+{
+  "code": 0,
+  "message": "success",
+  "data": {
+    "batch_no": "B20260001",
+    "check_id": 5,
+    "file_name": "3f2a...c1.jpg",
+    "file_path": "uploads/quality/3f2a...c1.jpg",
+    "mime_type": "image/jpeg",
+    "size_bytes": 20480,
+    "uploader": "inspector01"
+  }
+}
+```
+
+**错误响应**：400 / 1001（参数非法）、5006（类型不支持）；413 / 5007（文件过大）；404 / 3005（批次不存在）；401 / 1002；403 / 1003（越权）。
+
+> 上传的二进制通过非业务接口 `GET /uploads/quality/<file_name>` 访问（静态资源，不计入 72 个业务接口，`send_from_directory` 防路径穿越）。
+
+#### 5.8.4 GET /api/quality-photos（接口 72，路线 A-3）
+
+**说明**：分页查询质检照片元数据，质检员与管理员只读（操作员越权 1003）。**允许角色**：质检员、系统管理员。
+
+**查询参数**：`batch_no`（可选）、`check_id`（可选）、`page`、`page_size`。
+
+**成功响应** 200：返回照片元数据列表，字段见 5.8.3 响应 `data`。
+
+**错误响应**：400 / 1001（check_id 非正整数）；401 / 1002；403 / 1003。
+
 ### 5.9 溯源查询模块
 
 #### 5.9.1 GET /api/trace/<batch_no>
@@ -815,6 +914,543 @@
 说明：某类数据缺失时对应字段返回空数组，不视为错误；质检记录按 `created_at` 倒序取最新一条为当前结论，历史记录不删除、可查询。
 
 **错误响应**：404 / 5004（批次编号不存在）；401 / 1002。
+
+### 5.10 运输路线模块
+
+#### 5.10.1 GET /api/routes
+
+**说明**：分页查询运输路线。**允许角色**：全部角色（只读）。
+
+**查询参数**：`batch_no`（可选）、`status`（可选：`planned` / `in_progress` / `completed`）、`page`、`page_size`。
+
+**成功响应** 200：返回 `{list, total, page, page_size}`，元素含 `id, batch_no, origin, destination, waypoints, planned_departure, planned_arrival, status, remark, created_by, created_at`。
+
+**错误响应**：401 / 1002。
+
+#### 5.10.2 POST /api/routes
+
+**说明**：新增运输路线，绑定转运中的批次。**允许角色**：仓库操作员、系统管理员。
+
+**请求体**
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `batch_no` | string | 是 | 关联转运批次编号，须处于 `in_transit` |
+| `origin` | string | 是 | 起点 |
+| `destination` | string | 是 | 终点 |
+| `waypoints` | string | 否 | 途经点（逗号分隔） |
+| `planned_departure` | string | 否 | 计划发车时间 |
+| `planned_arrival` | string | 否 | 计划到达时间，不得早于发车 |
+| `remark` | string | 否 | 备注 |
+
+**成功响应** 201：返回路线对象，`status` 初始为 `planned`。
+
+**错误响应**：400 / 1001；404 / 3005（批次不存在）；422 / 3006（批次非转运中）；403 / 1003。
+
+#### 5.10.3 GET /api/routes/<id>
+
+**说明**：路线详情。**允许角色**：全部角色（只读）。
+
+**错误响应**：404 / 3009（路线不存在）；401 / 1002。
+
+#### 5.10.4 PUT /api/routes/<id>/status
+
+**说明**：更新路线状态。**允许角色**：仓库操作员、系统管理员。
+
+**请求体**
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `status` | string | 是 | `planned` / `in_progress` / `completed` |
+
+**成功响应** 200：返回更新后的路线对象。
+
+**错误响应**：400 / 3010（状态非法）；404 / 3009（路线不存在）；403 / 1003。
+
+### 5.11 报表导出模块
+
+#### 5.11.1 GET /api/reports/export
+
+**说明**：导出汇总报表，CSV 流直接返回，不落地临时文件。**允许角色**：系统管理员、仓库操作员；质检员无权限。
+
+**查询参数**
+
+| 参数 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `batch_no` | string | 否 | 批次编号，精确匹配；留空时按时间范围导出 |
+| `start_time` | string | 否 | 起始时间，支持 `YYYY-MM-DD`、`YYYY-MM-DD HH:MM[:SS]` 与 `datetime-local` 格式 |
+| `end_time` | string | 否 | 结束时间，格式同上 |
+
+说明：未指定 `batch_no` 时必须提供时间范围；单次时间跨度不超过 90 天；未指定批次时匹配到的批次数不超过 100。
+
+**成功响应** 200
+
+- `Content-Type`：`text/csv; charset=utf-8`
+- `Content-Disposition`：`attachment; filename="cold_chain_report_YYYYMMDD_HHMMSS.csv"`
+- 响应体：以 UTF-8 BOM 开头的 CSV，便于 Excel 正确识别中文。
+
+CSV 分段结构：
+
+| 段落 | 字段 |
+| --- | --- |
+| 【批次基础信息】 | 批次编号、品名、状态、创建人、创建时间 |
+| 【流转记录】 | 批次编号、操作类型、地点、车辆ID、操作人、记录时间 |
+| 【温湿度统计】 | 批次编号、指标、样本数、最小值、最大值、平均值 |
+| 【告警记录】 | 批次编号、指标、触发值、阈值、状态、触发时间、确认人、确认时间 |
+| 【质检记录】 | 批次编号、结论、备注、质检员、提交时间 |
+
+说明：明细段落无数据时写"（无记录）"占位；状态、操作类型、结论等编码在 CSV 中转为中文展示。导出行为写入操作日志，日志内容记录批次、时间范围与批次数量。
+
+**错误响应**：400 / 4002（时间格式非法或起始晚于结束）；400 / 3011（未收窄条件、时间跨度超过 90 天或批次数超过 100）；404 / 3005（指定批次不存在）；403 / 1003（质检员）。
+
+### 5.12 站内通知模块
+
+说明：本模块所有接口均以请求头 token 中的用户主键限定数据范围，**不接受**请求参数指定接收人，因此三种角色都只能访问本人通知；跨用户访问按 6001 处理。
+
+#### 5.12.1 GET /api/notifications/unread-count
+
+**说明**：查询本人未读通知数量，供导航铃铛红点使用。**允许角色**：全部角色。
+
+**成功响应** 200
+
+```json
+{"code": 0, "message": "success", "data": {"unread": 3}}
+```
+
+**错误响应**：401 / 1002。
+
+#### 5.12.2 GET /api/notifications
+
+**说明**：分页查询本人通知，未读优先、同状态按创建时间倒序。**允许角色**：全部角色。
+
+**查询参数**：`is_read`（`0` 未读 / `1` 已读，缺省为全部）、`page`、`page_size`。
+
+**成功响应** 200
+
+```json
+{
+  "code": 0,
+  "message": "success",
+  "data": {
+    "list": [
+      {
+        "id": 1,
+        "user_id": 2,
+        "username": "operator01",
+        "alarm_id": 8,
+        "batch_no": "B20260001",
+        "title": "冷链告警：温度超限",
+        "content": "批次 B20260001 的温度采集值 9.50℃ 超过上限 8.00℃，请及时处理。",
+        "is_read": 0,
+        "created_at": "2026-12-01 10:15:00"
+      }
+    ],
+    "total": 1,
+    "page": 1,
+    "page_size": 20
+  }
+}
+```
+
+说明：`title`、`content` 为告警触发时生成的快照文案；`alarm_id` 关联 `t_alarm` 主键，`batch_no` 便于跳转批次与溯源页面。
+
+**错误响应**：400 / 1001（已读状态取值非法）；401 / 1002。
+
+#### 5.12.3 PUT /api/notifications/<id>/read
+
+**说明**：单条标记已读。**允许角色**：全部角色（仅本人通知）。
+
+**路径参数**：`id`（通知主键）。
+
+**成功响应** 200：`{"code": 0, "message": "success", "data": {"id": 1, "is_read": 1}}`
+
+**错误响应**：404 / 6001（通知不存在或不属于当前用户）；401 / 1002。
+
+#### 5.12.4 PUT /api/notifications/read
+
+**说明**：批量标记本人通知为已读，仅更新未读记录。**允许角色**：全部角色（仅本人通知）。
+
+**请求体**
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `ids` | array[int] | 是 | 通知主键列表，去重后 1～100 条 |
+
+**成功响应** 200：`{"code": 0, "message": "success", "data": {"updated": 2}}`
+
+**错误响应**：400 / 1001（列表为空、元素非正整数或超过 100 条）；401 / 1002。
+
+#### 5.12.5 GET /api/notifications/v2（接口 57，FR-16 授权新增）
+
+**说明**：增强通知列表，在原有分页结果基础上返回 `category`/`priority`/`read_at` 三个新增字段。**允许角色**：全部角色（仅本人通知）。本接口为新增，原有 `GET /api/notifications`（接口 32）行为不变。
+
+**查询参数**：`is_read`（0 未读 / 1 已读，可选）、`category`（`alarm`/`quality`/`system`，可选）、`priority`（`low`/`normal`/`high`，可选）、`page`/`page_size` 分页。非法分类或优先级 → 400 / 1001。
+
+**成功响应** 200：`{"code":0,"data":{"list":[{"id":1,"is_read":0,"category":"alarm","priority":"high","read_at":null,...}],"total":1,"page":1,"page_size":20}}`
+
+**错误响应**：400 / 1001（维度非法）；401 / 1002。
+
+#### 5.12.6 GET /api/notifications/stats（接口 58，FR-16 授权新增）
+
+**说明**：本人通知统计。**允许角色**：全部角色（仅本人，忽略查询参数中的 user_id，只认 token）。
+
+**成功响应** 200：`{"code":0,"data":{"unread":3,"by_category":[{"category":"alarm","count":2},{"category":"quality","count":0},{"category":"system","count":0}],"by_priority":[{"priority":"low","count":0},{"priority":"normal","count":1},{"priority":"high","count":2}]}}`。分类与优先级按全量枚举输出，缺失补 0。
+
+**错误响应**：401 / 1002。
+
+#### 5.12.7 PUT /api/notifications/read-all（接口 59，FR-16 授权新增）
+
+**说明**：一键将本人全部未读通知标为已读，同时写入 `read_at=NOW()`，返回实际更新条数。**允许角色**：全部角色（仅本人）。通知不支持物理删除，仅支持标记已读。
+
+**成功响应** 200：`{"code":0,"data":{"updated":4}}`
+
+**错误响应**：401 / 1002。
+
+> 告警推送时自动归类：`category="alarm"`、`priority="high"`（FR-16）；原有通知接口（31～34）与 t_notification 原 9 字段定义保持不变，新增三字段均带默认值、追加在表末尾。
+
+### 5.13 品类阈值模板模块
+
+#### 5.13.1 GET /api/threshold-templates
+
+**说明**：分页查询品类阈值模板列表（接口 35）。**允许角色**：系统管理员。
+
+**查询参数**：`page`、`page_size`。
+
+**成功响应** 200
+
+```json
+{
+  "code": 0,
+  "message": "success",
+  "data": {
+    "list": [
+      {
+        "id": 1,
+        "category": "叶菜类",
+        "alarm_upper": 8.00,
+        "hysteresis_lower": 6.00,
+        "humidity_upper": 85.00,
+        "humidity_lower": 80.00,
+        "remark": null,
+        "created_by": "admin",
+        "created_at": "2026-12-01T09:00:00"
+      }
+    ],
+    "total": 1,
+    "page": 1,
+    "page_size": 20
+  }
+}
+```
+
+**错误响应**：401 / 1002；403 / 1003。
+
+#### 5.13.2 POST /api/threshold-templates
+
+**说明**：新增品类阈值模板（接口 36），`category` 全局唯一。**允许角色**：系统管理员。
+
+**请求体**
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `category` | string | 是 | 适用品类，全局唯一 |
+| `alarm_upper` | number | 是 | 温度告警上限 H_t（℃） |
+| `hysteresis_lower` | number | 是 | 温度滞环解除阈值 L_t（℃），须小于 H_t |
+| `humidity_upper` | number | 是 | 湿度告警上限 H_h（%） |
+| `humidity_lower` | number | 是 | 湿度滞环解除阈值 L_h（%），须小于 H_h |
+| `remark` | string | 否 | 备注 |
+
+**成功响应** 201：返回新增模板对象，字段同 5.13.1 的 `list` 元素，`created_by` 为当前账号。
+
+**错误响应**：400 / 1001（必填缺失、格式错误）；409 / 3013（该品类阈值模板已存在）；422 / 3003（阈值大小关系不满足）；403 / 1003。
+
+#### 5.13.3 GET /api/threshold-templates/<id>
+
+**说明**：查看品类阈值模板详情（接口 37）。**允许角色**：系统管理员。**路径参数**：`id`（模板主键）。
+
+**成功响应** 200：返回模板对象，字段同 5.13.1 的 `list` 元素。
+
+**错误响应**：404 / 3012（品类阈值模板不存在）；401 / 1002；403 / 1003。
+
+#### 5.13.4 PUT /api/threshold-templates/<id>
+
+**说明**：修改品类阈值模板（接口 38）。**允许角色**：系统管理员。**路径参数**：`id`（模板主键）。
+
+**请求体**：`category`、`alarm_upper`、`hysteresis_lower`、`humidity_upper`、`humidity_lower`、`remark`，可仅提交需修改的字段；提交阈值时仍须满足大小关系，修改品类时仍须保证品类唯一。
+
+**成功响应** 200：返回更新后的模板对象，字段同 5.13.1 的 `list` 元素。
+
+**错误响应**：400 / 1001；404 / 3012（模板不存在）；409 / 3013（品类重复）；422 / 3003（阈值大小关系不满足）；403 / 1003。
+
+#### 5.13.5 GET /api/batches/<batch_no>/thresholds
+
+**说明**：查询批次当前生效阈值及各字段来源（接口 39），只读、不触发告警判定。**允许角色**：全部角色（只读）。**路径参数**：`batch_no`（批次编号）。
+
+**成功响应** 200
+
+```json
+{
+  "code": 0,
+  "message": "success",
+  "data": {
+    "temp_upper": 8.00,
+    "temp_lower": 6.00,
+    "humidity_upper": 85.00,
+    "humidity_lower": 80.00,
+    "threshold_source": {
+      "temp_upper": "template",
+      "temp_lower": "template",
+      "humidity_upper": "archive",
+      "humidity_lower": "archive"
+    }
+  }
+}
+```
+
+说明：阈值按【批次覆盖 → 品类模板 → 档案兜底】三级优先级解析：批次覆盖字段(override_*)最优先；其次按 template_id/category 命中的品类阈值模板；最后按批次阶段从档案读取（仓储段取冷库、转运段取车辆）。配置默认值仅用于初始化，不在判定代码中写死数值。`threshold_source` 逐字段标注来源，取值见 2.4：`batch_override` 表示取自批次覆盖字段，`template` 表示取自品类阈值模板，`archive` 表示取自档案兜底。
+
+**错误响应**：422 / 3003（三级来源均缺失或阈值关系非法）；401 / 1002。说明：批次不存在或三级来源均无该阈值时抛 3003；`template_id` 找不到模板时不报错，自动降级到 `category` 模板或档案兜底，故本接口不返回 3012/3005。
+
+### 5.14 批次生命周期看板模块（FR-05 只读可视化增强）
+
+> 本模块为批次生命周期管理的只读可视化增强，只做查询聚合、可视化展示与筛选分页，不改变批次三态枚举、不新增状态流转业务、不写入任何记录。全部角色只读；越权由公共权限层拦截并记录日志。
+
+#### 5.14.1 GET /api/batches/board/summary（接口 40）
+
+**说明**：批次状态分布统计，返回三态（new / in_storage / in_transit）各自数量与总数，缺失状态补零。**允许角色**：全部角色（只读）。**请求参数**：无。
+
+**成功响应** 200
+
+```json
+{
+  "code": 0,
+  "message": "success",
+  "data": {
+    "total": 12,
+    "items": [
+      {"status": "new", "count": 2},
+      {"status": "in_storage", "count": 7},
+      {"status": "in_transit", "count": 3}
+    ]
+  }
+}
+```
+
+说明：`status` 取值与批次三态枚举一致（见 2.4）；`items` 顺序固定为新建→在库→转运中，缺失状态以 `count=0` 补齐。
+
+**错误响应**：401 / 1002；403 / 1003。
+
+#### 5.14.2 GET /api/batches/board/list（接口 41）
+
+**说明**：看板批次筛选分页，复用批次列表查询，不产生第二套查询实现。**允许角色**：全部角色（只读）。
+
+**请求参数**（均为可选，Query String）
+
+| 参数 | 类型 | 说明 |
+| --- | --- | --- |
+| batch_no | string | 批次编号，模糊匹配 |
+| product_name | string | 品名，模糊匹配 |
+| status | string | 状态，须为 `new` / `in_storage` / `in_transit`，非法抛 1001 |
+| start_time | string | 创建时间起始，格式同报表接口 |
+| end_time | string | 创建时间截止，须不早于起始时间 |
+| page | int | 页码，默认 1 |
+| page_size | int | 每页条数，默认 20，上限由配置决定 |
+
+**成功响应** 200：`data` 为 `{list, total, page, page_size}` 分页结构，`list` 元素字段同接口 17（批次列表）。
+
+**错误响应**：400 / 1001（状态非法、时间格式或先后关系非法、分页参数非法）；401 / 1002；403 / 1003。
+
+#### 5.14.3 GET /api/batches/board/timeline（接口 42）
+
+**说明**：单批次状态时间线，把批次新建事件与各次流转事件按时间升序合并展示，不写入任何记录。**允许角色**：全部角色（只读）。
+
+**请求参数**
+
+| 参数 | 类型 | 说明 |
+| --- | --- | --- |
+| batch_no | string | 必填，批次编号 |
+| start_time | string | 可选，时间范围起始 |
+| end_time | string | 可选，时间范围截止 |
+
+**成功响应** 200
+
+```json
+{
+  "code": 0,
+  "message": "success",
+  "data": {
+    "batch_no": "B20260001",
+    "events": [
+      {"time": "2026-01-01 08:00:00", "type": "new", "status": "new", "location": null, "operator": "op", "vehicle_id": null},
+      {"time": "2026-01-01 09:00:00", "type": "inbound", "status": "in_storage", "location": "冷库A", "operator": "op", "vehicle_id": null},
+      {"time": "2026-01-01 10:00:00", "type": "outbound", "status": "in_transit", "location": "上海", "operator": "op", "vehicle_id": 9}
+    ]
+  }
+}
+```
+
+说明：`type` 取值为 `new` / `inbound` / `outbound`；`status` 为该事件后批次所处状态，流转到目标状态的映射与批次流转校验一致；无事件的批次返回空 `events` 数组。批次不存在抛 3005。
+
+**错误响应**：400 / 1001（缺批次编号、时间格式非法）；401 / 1002；403 / 1003；404 / 3005（批次不存在）。
+
+### 5.15 质检报告 PDF 导出模块（接口 43）
+
+> 本接口内存生成单批次质检报告 PDF，不落地临时文件；仅管理员与仓库操作员可用，质检员被拦截（1003）。沿用报表导出的数据访问层，不新增数据表。
+
+#### 5.15.1 GET /api/reports/quality/pdf（接口 43）
+
+**说明**：按批次编号导出质检报告 PDF，内容含批次基础信息、质检单明细（结论/备注/质检员/时间）与告警概况。**允许角色**：系统管理员、仓库操作员（质检员 403 / 1003）。
+
+**请求参数**（Query String）
+
+| 参数 | 类型 | 说明 |
+| --- | --- | --- |
+| batch_no | string | 必填，批次编号 |
+| start_time | string | 可选，质检单起始时间，格式同报表接口 |
+| end_time | string | 可选，质检单截止时间，须不早于起始时间 |
+
+**成功响应** 200
+
+- `Content-Type`：`application/pdf`
+- `Content-Disposition`：`attachment; filename="quality_report_<batch_no>_<时间戳>.pdf"`
+- `Cache-Control`：`no-store`
+- 响应体：PDF 字节流，以 `%PDF` 开头，内嵌中文 CID 字体 STSong-Light。
+
+**说明**：批次不存在抛 3005；缺批次编号抛 1001；时间格式或先后关系非法抛 4002；中文由 reportlab 内置 CID 字体渲染，脱离本机字体亦可显示。导出行为写入操作日志。
+
+**错误响应**：400 / 1001（缺批次编号）、400 / 4002（时间非法）；401 / 1002；403 / 1003（质检员越权）；404 / 3005（批次不存在）。
+
+### 5.16 冷链设备台账模块（接口 44～50）
+
+> 设备台账记录温湿度采集设备的档案、校准与维保，按绑定批次反查设备用于溯源展示。查询类全部角色只读，维护类仅管理员。不提供人工修改原始采集值入口，原始数据仍只由仿真脚本写入。
+
+#### 5.16.1 GET /api/equipment（接口 44）
+
+**说明**：设备分页列表，全部角色只读。可选 `code`/`name`（模糊）、`device_type`（sensor/gateway/recorder）、`status`（active/offline/fault/calibrating）筛选，分页参数同通用约定。返回 `{list, total, page, page_size}`。
+
+#### 5.16.2 POST /api/equipment（接口 45）
+
+**说明**：新增设备，仅管理员。**请求体**：`code`（必填≤64，唯一）、`name`（必填≤128）、`device_type`（必填枚举）、`calibrate_cycle_days`（正整数，默认 365）、`status`（枚举，默认 active），以及 `location`/`zone`/`supplier`/`last_calibrated_at`/`maintenance_record`/`current_batch_no`/`remark` 可选项。**成功** 200/0 返回档案。**错误**：400/1001（必填/枚举/周期非法）；409/7002（编号重复）；403/1003（非管理员）。
+
+#### 5.16.3 PUT /api/equipment/<id>（接口 46）
+
+**说明**：修改设备，仅管理员。请求体为待改字段（可选，口径同新增，编号不可改）。**错误**：404/7001（设备不存在）；400/1001（字段非法）；403/1003。
+
+#### 5.16.4 GET /api/equipment/<id>（接口 47）
+
+**说明**：设备详情，全部角色只读。**错误**：404/7001。
+
+#### 5.16.5 GET /api/equipment/calibration-due（接口 48）
+
+**说明**：校准到期提醒，全部角色只读。`days_ahead`（可选，1～365，默认 30）天内到期的在用设备。**成功响应** `{days_ahead, items:[{id, code, name, last_calibrated_at, calibrate_cycle_days, due_at, overdue}]}`，`overdue` 表示已逾期。
+
+#### 5.16.6 GET /api/equipment/quality（接口 49）
+
+**说明**：设备采集质量统计，全部角色只读。可选 `device_type` 筛选。按设备关联批次聚合 `t_env_data`，返回 `[{id, code, name, device_type, status, sample_count, first_recorded_at, last_recorded_at}]`，样本数为 0 表示未绑定批次或无采集数据。
+
+#### 5.16.7 GET /api/equipment/by-batch/<batch_no>（接口 50）
+
+**说明**：按批次反查关联设备（溯源联动），全部角色只读。返回 `{batch_no, items:[...]}`；溯源接口在五类核心数据外附 `equipment` 字段（展示增强，不改变五类数据）。
+
+**通用错误响应**：401 / 1002；403 / 1003（越权）；404 / 7001（设备不存在）；409 / 7002（编号重复）；400 / 1001（参数非法）。
+
+### 5.17 统计报表中心模块（接口 51～53，FR-15 授权增值模块）
+
+跨批次聚合统计，全部角色只读，不改变任何业务状态；数据为脱敏聚合值，全部来自现有 13 张表的查询聚合，**不新建数据表**。与接口 39/43（单批次明细导出）定位不同：本模块面向经营看板，提供跨批次的概览、分组统计与趋势。
+
+查询参数（三接口通用）：`start_time`、`end_time` 可选（格式复用报表口径，归一为 `YYYY-MM-DD HH:MM:SS`，起始不得晚于结束，否则 400/4002）；`dimension` 仅分组统计接口使用，白名单 `batch_status/category/cold_storage/alarm_type/quality_result/daily_trend`，非法取值 400/1001。
+
+#### 5.17.1 GET /api/statistics/overview（接口 51）
+
+**说明**：经营概览。返回 `{batch_total, alarm_total, alarm_pending, quality_total, quality_pass, quality_fail, pass_rate, avg_temperature, avg_humidity, max_temperature, min_temperature, env_samples}`。合格率 = pass/(pass+fail)×100，保留两位，无质检单为 0；温度湿度均值保留两位，无数据为 0.0。
+
+#### 5.17.2 GET /api/statistics/group（接口 52）
+
+**说明**：分组统计。按 `dimension` 分发：`batch_status` 返回 `{total, items:[{status,label,count}]}`（三态补零）；`category` 返回 `[{category,count}]`（品类为空归入"未分类"）；`cold_storage` 按最近一次入库 location 统计 `[{cold_storage,count}]`；`alarm_type` 返回 `[{alarm_type,label,count}]`（温度/湿度补零）；`quality_result` 返回 `[{result,label,count}]`（合格/不合格补零）；`daily_trend` 返回 `[{day,count}]`。缺省 `batch_status`。
+
+#### 5.17.3 GET /api/statistics/trend（接口 53）
+
+**说明**：批次新建日趋势。返回 `[{day,count}]`，按 `created_at` 日期聚合，用于趋势折线图。
+
+**通用错误响应**：401 / 1002（未登录）；403 / 1003（越权）；400 / 1001（维度非法）；400 / 4002（时间格式或顺序非法）。
+
+### 5.18 操作日志审计分析模块（接口 54～56，FR-16 授权增值模块）
+
+基于 `t_operation_log` 的只读审计分析，**仅系统管理员可访问**（与原有日志检索接口 `GET /api/logs` 权限一致），不改动 `t_operation_log` 表结构与原有日志接口，不写入/删除任何日志。查询参数（三接口通用）：`start_time`、`end_time` 可选（格式复用报表口径，起始不得晚于结束，否则 400/4002）；`dimension` 仅分组统计接口使用，白名单 `operation_type/operator/hour/day`，非法取值 400/1001。
+
+#### 5.18.1 GET /api/audit/overview（接口 54）
+
+**说明**：审计概览。返回 `{total_logs, unique_operators, login_failed, forbidden_access, sensitive_ops, export_ops}`：日志总数、独立操作人数、登录失败次数、越权访问次数、敏感权限操作次数（`reset_password + create_account + update_account`）、导出次数（`export_report + export_quality_pdf`）。无数据时各字段为 0。
+
+#### 5.18.2 GET /api/audit/group（接口 55）
+
+**说明**：分组统计。按 `dimension` 分发：`operation_type`（缺省）返回 `[{operation_type,count}]`；`operator` 返回 `[{operator,count}]`；`hour` 返回 `[{hour,count}]`（0~23 共 24 项，缺失小时补 0）；`day` 返回 `[{day,count}]`。
+
+#### 5.18.3 GET /api/audit/anomalies（接口 56）
+
+**说明**：异常行为检测。返回 `{total, items:[{anomaly_type,label,level,operator,count,last_time,description}]}`，按等级 `high → medium → low`、次数降序排序。审计规则：`brute_force` 高频登录失败（同一操作人 `login_failed` ≥ 3 次，高危）；`forbidden_access` 越权访问尝试（中危）；`sensitive_ops` 敏感权限操作（中危）；`night_ops` 非工作时段操作（0:00–5:59，低危）。
+
+**通用错误响应**：401 / 1002（未登录）；403 / 1003（越权，仅管理员可访问）；400 / 1001（维度非法）；400 / 4002（时间格式或顺序非法）。
+
+### 5.19 数据字典与参数配置模块（接口 60～66，FR-18 授权增值模块）
+
+新增两张表 `t_data_dict`（数据字典）与 `t_system_config`（系统参数）。**数据字典仅用于术语展示、参数配置仅展示与维护，二者都不接入现有业务判定逻辑**（阈值/滞环/质检规则仍按原实现），不改动任何业务规则、原数据表与现有 59 接口。查询全员只读，维护仅系统管理员。
+
+#### 5.19.1 GET /api/data-dicts（接口 60）
+
+**说明**：分页查询数据字典。参数：`dict_type`/`code`/`enabled`/`keyword` 可选，`page`/`page_size` 分页。返回 `{list:[{id,dict_type,code,label,description,sort_order,enabled,remark,created_by,created_at}],total,page,page_size}`。全角色只读。
+
+#### 5.19.2 POST /api/data-dicts（接口 61）
+
+**说明**：新增字典条目，仅管理员。请求体：`dict_type`/`code`/`label` 必填（限长 64/64/128），`description`/`sort_order`/`enabled`/`remark` 可选。重复（同 dict_type+code）→ 409 / 8001。成功返回条目数据。
+
+#### 5.19.3 PUT /api/data-dicts/<id>（接口 62）
+
+**说明**：修改字典条目，仅管理员。白名单字段：`label`/`description`/`sort_order`/`enabled`/`remark`。不存在 → 404 / 8002。成功返回 `{id,updated}`。
+
+#### 5.19.4 DELETE /api/data-dicts/<id>（接口 63）
+
+**说明**：删除字典条目，仅管理员（字典允许删除，与通知只标记已读不同）。不存在 → 404 / 8002。成功返回 `{id,deleted}`。
+
+#### 5.19.5 GET /api/system-configs（接口 64）
+
+**说明**：分页查询系统参数。参数：`config_group`/`enabled`/`keyword` 可选，分页同接口 60。返回 `{list:[{id,config_key,config_value,config_group,description,value_type,enabled,remark,updated_by,created_at,updated_at}],total,page,page_size}`。全角色只读。
+
+#### 5.19.6 POST /api/system-configs（接口 65）
+
+**说明**：新增系统参数，仅管理员。请求体：`config_key`/`config_value`/`config_group` 必填，`value_type` 白名单 `string/int/float/bool`（默认 string），`description`/`enabled`/`remark` 可选。重复 config_key → 409 / 8001。
+
+#### 5.19.7 PUT /api/system-configs/<id>（接口 66）
+
+**说明**：修改系统参数，仅管理员。白名单字段：`config_value`/`description`/`value_type`/`enabled`/`remark`/`updated_by`。不存在 → 404 / 8002。成功返回 `{id,updated}`。
+
+**通用错误响应**：401 / 1002（未登录）；403 / 1003（越权，维护仅管理员）；400 / 1001（参数非法）；404 / 8002（条目不存在）；409 / 8001（重复）。
+
+### 5.20 API 网关管理模块（接口 67～68，FR-19 授权增值模块）
+
+> API 网关是请求进入业务蓝图之前的**统一前置拦截层**，通过 Flask `before_request`/`after_request` 对 `/api/*` 生效，处理请求追踪、IP 黑名单、全局限流、请求体大小、安全响应头与访问日志。网关**不改动任何现有业务接口与蓝图路由**，且 fail-open：配置缺失或网关内部异常时使用内置默认值或直接放行，绝不阻断业务请求。管理接口仅管理员只读查询，配置通过 `config.ini` 的 `[gateway]` 段维护，不提供在线改配置入口。
+
+#### 5.20.1 GET /api/gateway/status（接口 67）
+
+**说明**：返回网关当前生效配置与拦截能力概览，仅管理员。`data` 字段：`enabled`、`request_id_header`、`rate_limit_enabled`、`rate_limit_max`、`rate_limit_window_seconds`、`max_content_length`（字节）、`security_headers_enabled`、`access_log_enabled`、`access_log_target`、`blacklist_size`。不含任何密钥等敏感值。
+
+#### 5.20.2 GET /api/gateway/access-logs（接口 68）
+
+**说明**：分页查询网关访问日志，仅管理员。参数：`ip`、`status_code`（100~599 整数）可选；分页同接口 60。返回 `{list:[{id,request_id,method,path,ip,status_code,cost_ms,created_at}],total,page,page_size}`。访问日志默认写本地日志，`access_log_target=database/both` 时写入 `t_gateway_access_log` 表；只记元数据，不记请求体与 token。
+
+**通用错误响应**：401 / 1002（未登录）；403 / 1003（越权，仅管理员）；400 / 1001（分页或状态码非法）。
+
+**网关前置拦截错误**：413 / 9001（请求体超过 `max_content_length`）；403 / 9002（来源 IP 命中黑名单）；429 / 1006（全局限流超限，复用既有码段）。这些错误由网关在业务接口之前返回，不经过业务蓝图。
+
+### 5.21 全链路溯源报告 PDF（接口 69，路线 C）
+
+> 本接口为独立新增的全链路溯源报告导出，与接口 43（单批次质检报告 PDF）定位不同：接口 69 聚合批次基础信息、流转记录、温湿度明细、告警记录、质检记录与关联设备，输出一份"批次追溯报告"。不改动接口 43 的任何行为，复用现有 16 张表，不建新表。
+
+#### 5.21.1 GET /api/reports/trace/pdf（接口 69）
+
+**说明**：导出全链路溯源报告 PDF，仅管理员与仓库操作员可导出（质检员 1003）。参数：`batch_no`（必填，批次编号）；`start_time` / `end_time` 可选（用于裁剪温湿度/告警明细，口径同接口 43）。返回 PDF 字节流，`Content-Type: application/pdf`，`Content-Disposition: attachment; filename="trace_report_<batch_no>_<时间戳>.pdf"`，`Cache-Control: no-store`。reportlab 内存渲染（BytesIO），不落地临时文件；中文用内置 STSong-Light CID 字体。
+
+**错误响应**：401 / 1002（未登录）；403 / 1003（越权，质检员）；400 / 1001（批次编号缺失或时间格式非法）；404 / 5004（批次不存在）。
 
 ## 6. 前后端对接标准
 

@@ -1,0 +1,144 @@
+{% extends "layout.html" %}
+{% block title %}设备台账 - 冷链溯源监测系统{% endblock %}
+{% block page_name %}设备台账{% endblock %}
+{% block content %}
+<div class="alert alert-info py-2">
+  设备台账记录温湿度采集设备的档案、校准与维保；原始数据仅由仿真脚本写入，设备只做登记与质量统计，不提供人工修改采集值入口。
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-6">
+    <div class="card h-100"><div class="card-body">
+      <h6 class="card-title">校准到期提醒（默认未来 30 天）</h6>
+      <div class="row g-2 align-items-end mb-2">
+        <div class="col-auto">
+          <label class="form-label" for="due-days">提前天数</label>
+          <input class="form-control form-control-sm" id="due-days" type="number" min="1" max="365" value="30">
+        </div>
+        <div class="col-auto">
+          <button class="btn btn-sm btn-outline-primary" type="button" id="due-query">查询</button>
+        </div>
+      </div>
+      <div id="due-list"><div class="empty-hint">加载中…</div></div>
+    </div></div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100"><div class="card-body">
+      <h6 class="card-title">采集质量统计</h6>
+      <div class="row g-2 align-items-end mb-2">
+        <div class="col-auto">
+          <label class="form-label" for="quality-type">设备类型</label>
+          <select class="form-select form-select-sm" id="quality-type">
+            <option value="">全部</option>
+            <option value="sensor">传感器</option>
+            <option value="gateway">网关</option>
+            <option value="recorder">记录仪</option>
+          </select>
+        </div>
+        <div class="col-auto">
+          <button class="btn btn-sm btn-outline-info" type="button" id="quality-query">统计</button>
+        </div>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0" data-table-enhance>
+          <thead><tr>
+            <th>设备编号</th><th>名称</th><th>样本数</th><th>首条采集</th><th>末条采集</th>
+          </tr></thead>
+          <tbody id="quality-body"></tbody>
+        </table>
+      </div>
+    </div></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-body">
+    <form class="row g-2 align-items-end mb-3" id="filter-form">
+      <div class="col-auto">
+        <label class="form-label" for="f-code">设备编号</label>
+        <input class="form-control form-control-sm" id="f-code" placeholder="模糊">
+      </div>
+      <div class="col-auto">
+        <label class="form-label" for="f-name">设备名称</label>
+        <input class="form-control form-control-sm" id="f-name" placeholder="模糊">
+      </div>
+      <div class="col-auto">
+        <label class="form-label" for="f-type">类型</label>
+        <select class="form-select form-select-sm" id="f-type">
+          <option value="">全部</option>
+          <option value="sensor">传感器</option>
+          <option value="gateway">网关</option>
+          <option value="recorder">记录仪</option>
+        </select>
+      </div>
+      <div class="col-auto">
+        <label class="form-label" for="f-status">状态</label>
+        <select class="form-select form-select-sm" id="f-status">
+          <option value="">全部</option>
+          <option value="active">在用</option>
+          <option value="offline">离线</option>
+          <option value="fault">故障</option>
+          <option value="calibrating">校准中</option>
+        </select>
+      </div>
+      <div class="col-auto">
+        <button class="btn btn-sm btn-primary" type="submit">查询</button>
+      </div>
+      <div class="col-auto ms-auto">
+        <button class="btn btn-sm btn-success d-none" type="button" id="create-btn" data-roles="admin">新增设备</button>
+      </div>
+    </form>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-2" data-table-enhance>
+        <thead><tr>
+          <th>设备编号</th><th>名称</th><th>类型</th><th>位置</th>
+          <th>库区</th><th>绑定批次</th><th>状态</th><th class="text-end">操作</th>
+        </tr></thead>
+        <tbody id="equipment-body"></tbody>
+      </table>
+    </div>
+    <div class="d-flex justify-content-end" id="pagination"></div>
+  </div>
+</div>
+
+<div class="modal fade" id="edit-modal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content">
+    <div class="modal-header">
+      <h5 class="modal-title" id="edit-title">新增设备</h5>
+      <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="关闭"></button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="e-id">
+      <div class="row g-2">
+        <div class="col-md-6"><label class="form-label" for="e-code">设备编号</label><input class="form-control" id="e-code"></div>
+        <div class="col-md-6"><label class="form-label" for="e-name">设备名称</label><input class="form-control" id="e-name"></div>
+        <div class="col-md-6"><label class="form-label" for="e-type">设备类型</label>
+          <select class="form-select" id="e-type">
+            <option value="sensor">传感器</option><option value="gateway">网关</option><option value="recorder">记录仪</option>
+          </select></div>
+        <div class="col-md-6"><label class="form-label" for="e-status">运行状态</label>
+          <select class="form-select" id="e-status">
+            <option value="active">在用</option><option value="offline">离线</option>
+            <option value="fault">故障</option><option value="calibrating">校准中</option>
+          </select></div>
+        <div class="col-md-6"><label class="form-label" for="e-location">安装位置</label><input class="form-control" id="e-location"></div>
+        <div class="col-md-6"><label class="form-label" for="e-zone">所属库区</label><input class="form-control" id="e-zone"></div>
+        <div class="col-md-6"><label class="form-label" for="e-supplier">供应商</label><input class="form-control" id="e-supplier"></div>
+        <div class="col-md-6"><label class="form-label" for="e-cycle">校准周期（天）</label><input class="form-control" id="e-cycle" type="number" min="1" value="365"></div>
+        <div class="col-md-6"><label class="form-label" for="e-batch">绑定批次</label><input class="form-control" id="e-batch"></div>
+        <div class="col-md-6"><label class="form-label" for="e-calibrated">上次校准时间</label><input class="form-control" id="e-calibrated" type="datetime-local"></div>
+        <div class="col-12"><label class="form-label" for="e-maintenance">维保记录</label><textarea class="form-control" id="e-maintenance" rows="2"></textarea></div>
+        <div class="col-12"><label class="form-label" for="e-remark">备注</label><input class="form-control" id="e-remark"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" type="button" data-bs-dismiss="modal">取消</button>
+      <button class="btn btn-primary" type="button" id="e-submit">保存</button>
+    </div>
+  </div></div>
+</div>
+{% endblock %}
+{% block page_scripts %}
+<script src="{{ url_for('static', filename='js/table-enhance.js') }}"></script>
+<script src="{{ url_for('static', filename='js/pages/equipment.js') }}"></script>
+{% endblock %}

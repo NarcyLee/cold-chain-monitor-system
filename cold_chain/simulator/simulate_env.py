@@ -62,15 +62,19 @@ def simulate_batch(batch_no, temp_profile, humidity_profile, count, interval, se
     records = []
     for index in range(count):
         recorded_at = SIM_START_TIME + timedelta(seconds=index * interval)
-        records.append({
-            "batch_no": batch_no,
-            "temperature": generate_value(temp_profile[0], temp_profile[1], seed + index),
-            "humidity": generate_value(
-                humidity_profile[0], humidity_profile[1], seed + 1000 + index
-            ),
-            "recorded_at": recorded_at,
-            "source": SOURCE_SIMULATE,
-        })
+        records.append(
+            {
+                "batch_no": batch_no,
+                "temperature": generate_value(
+                    temp_profile[0], temp_profile[1], seed + index
+                ),
+                "humidity": generate_value(
+                    humidity_profile[0], humidity_profile[1], seed + 1000 + index
+                ),
+                "recorded_at": recorded_at,
+                "source": SOURCE_SIMULATE,
+            }
+        )
     return records
 
 
@@ -133,7 +137,12 @@ def main():
         interval = sim_cfg["interval_seconds"]
         segments = (
             ("仓储段", STORAGE_BATCH_NO, defaults["cold_temp"], defaults["cold_humidity"]),
-            ("转运段", TRANSIT_BATCH_NO, defaults["vehicle_temp"], defaults["vehicle_humidity"]),
+            (
+                "转运段",
+                TRANSIT_BATCH_NO,
+                defaults["vehicle_temp"],
+                defaults["vehicle_humidity"],
+            ),
         )
 
         written_total = 0
@@ -153,8 +162,12 @@ def main():
             ignored_total += ignored
             try:
                 alarm_total += evaluate_batch(
-                    batch_no, fresh, temp_group[0], temp_group[1],
-                    hum_group[0], hum_group[1]
+                    batch_no,
+                    fresh,
+                    temp_group[0],
+                    temp_group[1],
+                    hum_group[0],
+                    hum_group[1],
                 )
             except MySQLError as exc:
                 # 告警写入失败记运行日志并继续后续批次，不中断仿真

@@ -1,0 +1,58 @@
+{% extends "layout.html" %}
+{% block title %}API 网关 - 冷链溯源监测系统{% endblock %}
+{% block page_name %}API 网关{% endblock %}
+{% block content %}
+{# API 网关管理页（FR-19）：仅管理员可见，展示网关当前配置与访问日志，均为只读 #}
+<div class="card mb-3">
+  <div class="card-header">网关运行状态（只读，配置来自 config.ini 的 [gateway] 段）</div>
+  <div class="card-body">
+    <div class="row g-3" id="gw-status">
+      <div class="col-md-3"><div class="text-muted small">网关总开关</div><div class="h5 mb-0" id="gw-enabled">-</div></div>
+      <div class="col-md-3"><div class="text-muted small">全局限流</div><div class="h5 mb-0" id="gw-rate">-</div></div>
+      <div class="col-md-3"><div class="text-muted small">安全响应头</div><div class="h5 mb-0" id="gw-sec">-</div></div>
+      <div class="col-md-3"><div class="text-muted small">访问日志</div><div class="h5 mb-0" id="gw-log">-</div></div>
+      <div class="col-md-3"><div class="text-muted small">追踪请求头</div><div class="h6 mb-0" id="gw-header">-</div></div>
+      <div class="col-md-3"><div class="text-muted small">限流阈值</div><div class="h6 mb-0" id="gw-rate-max">-</div></div>
+      <div class="col-md-3"><div class="text-muted small">请求体上限</div><div class="h6 mb-0" id="gw-maxlen">-</div></div>
+      <div class="col-md-3"><div class="text-muted small">黑名单条数</div><div class="h6 mb-0" id="gw-blacklist">-</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">网关访问日志（只读，默认写本地日志；target=database/both 时入库）</div>
+  <div class="card-body">
+    <form class="row g-2 align-items-end mb-3" id="gw-filter-form">
+      <div class="col-auto">
+        <label class="form-label" for="gw-ip">来源 IP</label>
+        <input class="form-control form-control-sm" type="text" id="gw-ip" placeholder="可选">
+      </div>
+      <div class="col-auto">
+        <label class="form-label" for="gw-status-code">状态码</label>
+        <input class="form-control form-control-sm" type="number" id="gw-status-code" placeholder="如 200">
+      </div>
+      <div class="col-auto">
+        <button class="btn btn-sm btn-primary" type="submit">查询</button>
+      </div>
+      <div class="col-auto">
+        <button class="btn btn-sm btn-outline-secondary" type="button" id="gw-reset">重置</button>
+      </div>
+    </form>
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle" data-table-enhance>
+        <thead>
+          <tr>
+            <th>时间</th><th>追踪 ID</th><th>方法</th><th>路径</th><th>来源 IP</th><th>状态码</th><th>耗时(ms)</th>
+          </tr>
+        </thead>
+        <tbody id="gw-log-body"><tr><td colspan="7" class="text-muted">加载中…</td></tr></tbody>
+      </table>
+    </div>
+    <nav id="gw-pagination"></nav>
+  </div>
+</div>
+{% endblock %}
+{% block page_scripts %}
+<script src="{{ url_for('static', filename='js/table-enhance.js') }}"></script>
+<script src="{{ url_for('static', filename='js/pages/gateway.js') }}"></script>
+{% endblock %}

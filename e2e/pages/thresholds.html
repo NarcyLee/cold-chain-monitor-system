@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>阈值模板 - 冷链溯源监测系统</title>
+  <link rel="stylesheet" href="/static/vendor/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body class="app-body">
+
+<header class="app-topbar">
+  <div class="app-topbar-brand">冷链两段溯源监测系统</div>
+  <div class="app-topbar-right">
+    <a class="app-bell" href="/notifications" aria-label="站内通知" data-roles="all">
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
+        <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+      </svg>
+      <span class="app-bell-badge d-none" id="notify-badge">0</span>
+    </a>
+    <span class="app-user" id="current-user">-</span>
+    <button class="btn btn-sm btn-outline-light" type="button" id="logout-btn">退出登录</button>
+  </div>
+</header>
+<div class="app-shell">
+  <nav class="app-sidebar" id="app-sidebar" aria-label="主导航">
+    <a class="app-nav-link" href="/dashboard" data-roles="all">生命周期看板</a>
+    <a class="app-nav-link" href="/batches" data-roles="all">批次管理</a>
+    <a class="app-nav-link" href="/monitor" data-roles="all">温湿度看板</a>
+    <a class="app-nav-link" href="/alarms" data-roles="all">告警管理</a>
+    <a class="app-nav-link" href="/trace" data-roles="all">溯源查询</a>
+    <a class="app-nav-link" href="/routes" data-roles="all">运输路线</a>
+    <a class="app-nav-link" href="/quality" data-roles="inspector,admin">质检管理</a>
+    <a class="app-nav-link" href="/accounts" data-roles="admin">账号与日志</a>
+    <a class="app-nav-link" href="/archives" data-roles="admin">基础档案</a>
+    <a class="app-nav-link" href="/thresholds" data-roles="admin">阈值模板</a>
+    <a class="app-nav-link" href="/equipment" data-roles="all">设备台账</a>
+    <a class="app-nav-link" href="/statistics" data-roles="all">统计报表</a>
+    <a class="app-nav-link" href="/audit" data-roles="admin">审计分析</a>
+    <a class="app-nav-link" href="/dictionary" data-roles="all">数据字典</a>
+    <a class="app-nav-link" href="/gateway" data-roles="admin">API 网关</a>
+  </nav>
+  <main class="app-content">
+    <nav aria-label="面包屑">
+      <ol class="breadcrumb">
+        <li class="breadcrumb-item active" aria-current="page">品类阈值模板</li>
+      </ol>
+    </nav>
+    
+<div class="card mb-3">
+  <div class="card-body">
+    <button class="btn btn-sm btn-success" type="button" id="tpl-create-btn">新增模板</button>
+    <span class="text-muted small ms-2">
+      阈值三级优先级：批次覆盖 → 品类模板 → 档案兜底；温度、湿度两组阈值须分别满足：滞环解除阈值 &lt; 告警上限。
+    </span>
+  </div>
+</div>
+<div class="card">
+  <div class="card-body">
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle mb-2">
+        <thead>
+          <tr>
+            <th scope="col">品类</th>
+            <th scope="col">温度上限</th>
+            <th scope="col">温度滞环</th>
+            <th scope="col">湿度上限</th>
+            <th scope="col">湿度滞环</th>
+            <th scope="col">备注</th>
+            <th scope="col" class="text-end">操作</th>
+          </tr>
+        </thead>
+        <tbody id="tpl-body"></tbody>
+      </table>
+    </div>
+    <div class="d-flex justify-content-end" id="tpl-pagination"></div>
+  </div>
+</div>
+
+<div class="card mt-3">
+  <div class="card-body">
+    <h6 class="card-title">查看批次生效阈值</h6>
+    <div class="input-group mb-2" style="max-width: 420px;">
+      <input class="form-control" id="batch-no-input" placeholder="输入批次编号">
+      <button class="btn btn-outline-primary" type="button" id="batch-threshold-btn">查询</button>
+    </div>
+    <div id="batch-threshold-result" class="small text-muted">输入批次编号后显示三级解析结果及各字段来源。</div>
+  </div>
+</div>
+
+<div class="modal fade" id="tpl-modal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="tpl-modal-title">新增模板</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label" for="tpl-category">品类</label>
+            <input class="form-control" id="tpl-category">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="tpl-remark">备注</label>
+            <input class="form-control" id="tpl-remark">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="tpl-temp-upper">温度告警上限（℃）</label>
+            <input class="form-control" id="tpl-temp-upper" type="number" step="0.01">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="tpl-temp-lower">温度滞环解除阈值（℃）</label>
+            <input class="form-control" id="tpl-temp-lower" type="number" step="0.01">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="tpl-hum-upper">湿度告警上限（%）</label>
+            <input class="form-control" id="tpl-hum-upper" type="number" step="0.01">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="tpl-hum-lower">湿度滞环解除阈值（%）</label>
+            <input class="form-control" id="tpl-hum-lower" type="number" step="0.01">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" type="button" data-bs-dismiss="modal">取消</button>
+        <button class="btn btn-primary" type="button" id="tpl-submit">保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+  </main>
+</div>
+
+<script src="/static/vendor/js/bootstrap.bundle.min.js"></script>
+<script src="/static/js/request.js"></script>
+<script src="/static/js/common.js"></script>
+
+<script>window.App.initLayout();</script>
+
+<script src="/static/js/pages/thresholds.js"></script>
+
+
+</body>
+</html>

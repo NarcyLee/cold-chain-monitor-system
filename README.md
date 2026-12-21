@@ -2,7 +2,7 @@
 
 一个以生鲜批次为主线的 Web 管理端课程设计项目，贯通"仓储段 + 转运段"的流转记录、温湿度时序数据、告警记录与质检记录，实现全链路可追溯。告警采用经典自动控制中的继电滞环双阈值特性，温度与湿度各自独立判定，互不干扰。
 
-> 当前阶段为仓库上线准备：后端分层骨架、核心业务规则、数据库建表脚本与配套文档已就绪；**Web 前端页面与自动化 pytest 用例待补充**，测试方案见 [`docs/test.md`](docs/test.md)。
+> 当前阶段为仓库上线准备：后端分层代码、核心业务规则、数据库建表脚本、Web 前端页面（Bootstrap + ECharts）、UniApp 质检员移动端与自动化 pytest 用例（810 项）均已就绪，配套文档齐全；测试方案见 [`docs/test.md`](docs/test.md)。
 
 ---
 
@@ -13,12 +13,29 @@
 1. 用户登录与身份校验（密码加密、登录日志、未登录拦截、角色隔离与越权留日志）
 2. 账号管理（管理员：新增、分配角色、启用/禁用、重置密码；禁止修改自身角色）
 3. 全局操作日志查看（管理员：含操作人、时间、类型、内容、IP，支持检索，只读不可删除）
-4. 基础档案管理（管理员：冷库与车辆档案，分别配置温度、湿度两套阈值）
-5. 生鲜批次生命周期管理（操作员：新建、入库、出库绑定车辆；管理员可读、质检员只读）
+4. 基础档案管理（管理员：冷库与车辆档案，分别配置温度、湿度两套阈值；另含品类阈值模板管理，支持新建批次自动套用与单独覆盖）
+5. 生鲜批次生命周期管理（操作员：新建、入库、出库绑定车辆；管理员可读、质检员只读；含只读生命周期看板：状态分布、状态时间线、筛选分页，联动溯源与操作日志）
 6. 温湿度监测（全员只读：独立仿真脚本生成数据，ECharts 实时看板与历史曲线）
 7. 滞环告警（温度/湿度独立双阈值判定，类型标记，未处理/已确认，按条件筛选）
-8. 质检管理（质检员提交结果，存在未处理告警且判合格时备注强制必填；管理员只读）
+8. 质检管理（质检员提交结果，存在未处理告警且判合格时备注强制必填；管理员只读；管理员与操作员可按批次导出质检报告 PDF，内存生成不落地、质检员无导出权限）
 9. 溯源查询（全员只读：按批次编号串联展示五类数据，完成两段全链路溯源）
+10. 冷链设备台账（FR-14 商业化增值模块：设备档案、校准到期提醒、采集质量统计、按批次反查设备；管理员维护，其余角色只读；面向设备资产管理与合规举证付费场景）
+11. 统计报表中心（FR-15 授权增值模块：经营概览、按品类/冷库/状态/告警/质检分组统计、批次新建趋势；全员只读，纯聚合查询复用现有表，不新建表、不改变业务状态）
+12. 操作日志审计分析（FR-16 授权增值模块：审计概览、按操作类型/操作人/小时/日分组分布、异常行为审计（高频登录失败、越权访问、敏感权限操作、非工作时段操作）；仅管理员可访问，基于 t_operation_log 只读聚合，不改日志表与原有日志接口）
+13. 站内通知中心增强（FR-17 授权增值模块：增强列表按分类/优先级筛选、本人通知统计、一键全部已读；t_notification 末尾追加 category/priority/read_at 三字段（原 9 字段不变），告警推送归类 alarm/high，通知不支持物理删除、仅标记已读）
+14. 数据字典与参数配置（FR-18 授权增值模块：新建 t_data_dict/t_system_config 两张表，字典仅枚举术语展示、参数仅配置值展示与维护；查询全员只读、维护仅管理员，不接入业务判定逻辑、不改业务规则与现有 59 接口）
+15. API 网关层（FR-19 授权增值模块：请求进入业务蓝图前的统一前置拦截层，提供请求追踪、IP 黑名单、全局限流、请求体大小、安全响应头与访问日志；不改动任何现有接口与蓝图路由、fail-open 不阻断业务，管理接口仅管理员只读）
+16. Web 功能深化（无需授权：通用表格增强工具提供本地排序、本页搜索与 CSV 导出，纯前端、不调用后端接口、不改业务数据；已接入批次管理、告警管理、设备台账、API 网关 4 个列表页）
+17. 接口性能压测支撑（无需授权：`loadtest/` 提供 Locust 压测脚本，目标为真实 Flask+MySQL，只读查询为主、告警确认写操作默认关闭；不改动业务代码、数据表与 68 个接口）
+18. 属性测试（无需授权：hypothesis 对滞环判定、温湿度阈值、浮点边界与异常/极值/乱序输入做随机组合不变量验证，9 项属性测试，与确定性单元测试互补）
+19. 全链路溯源报告 PDF（路线 C：导出含批次/流转/温湿度/告警/质检/设备的批次追溯报告，接口 69 仅管理员与操作员可导出，复用现有表不建新表，不改动接口 43）
+20. Prometheus 指标埋点（路线 B-1：非侵入埋点请求量/耗时/进行中/业务错误四类指标，`/metrics` 运维端点，fail-open 不阻断业务，不改 69 接口/16 表）
+21. 结构化日志（路线 B-2：非侵入替换根 logger handler，统一 JSON 格式、绑定请求 ID、按级别分文件落盘，fail-open 不阻断业务，不改 69 接口/16 表）
+22. Alembic 数据迁移（路线 B-3：建立版本管理能力，基线 revision 为 no-op 不改 16 张表结构，连接串动态读取不硬编码，fail-open 不接入启动流程）
+23. Docker Compose 部署配置（路线 B-4：编排 Flask+MySQL 容器，敏感值经 .env 环境变量注入，不侵入业务代码/表/接口）
+24. UniApp 质检端深度功能（路线 A：扫码质检——扫码解析批次编号并精确查询填充，新增接口 70 三角色只读）
+25. 离线缓存（路线 A-2：队列状态机本地缓存质检提交，网络异常入队、联网恢复自动补传、冲突提示与手动重试，复用现有 `POST /api/quality-checks`，不新增后端接口与表）
+26. 质检照片上传（路线 A-3：新增 t_quality_photo 表与接口 71 上传 inspector/72 查询 inspector+admin、错误码 5006～5008；类型白名单/大小上限/安全文件名落盘，UniApp 拍照与相册选图上传）
 
 角色分为系统管理员、仓库操作员、质检员三类，权限在后端强制校验，越权访问拦截并留下日志。
 
@@ -29,14 +46,14 @@
 | 层次 | 技术 | 说明 |
 | --- | --- | --- |
 | 后端 | Python Flask | 分层组织：路由、业务规则、数据访问、公共工具 |
-| 数据库 | MySQL | 9 张表，建表 SQL 支持重复执行 |
-| 前端 | Bootstrap + ECharts | 管理端页面与温湿度曲线看板（待补充实现） |
+| 数据库 | MySQL | 17 张表（原 13 张含设备台账 t_equipment + FR-18 新增 t_data_dict/t_system_config + FR-19 新增 t_gateway_access_log、FR-21 新增 t_quality_photo），建表 SQL 支持重复执行 |
+| 前端 | Bootstrap + ECharts | 管理端页面、温湿度曲线看板与批次生命周期看板；通用表格增强工具提供本地排序/搜索/CSV 导出 |
 | 仿真 | 独立 Python 脚本 | 固定随机种子 `20261201`，采样间隔 `5s`，按需运行、不驻留 |
 | 认证 | JWT | token 有效期 2 小时，密钥不入库 |
 | 依赖管理 | venv + requirements.txt | 精确版本，无模糊范围 |
-| 静态校验 | ruff / black / isort | 配置见根目录 `pyproject.toml` |
-| 测试 | pytest | 用例待补充，方案见 `docs/test.md` |
-| 拓展（可选） | UniApp（HBuilderX） | 质检员移动端，仅文档设计，本阶段不开发 |
+| 静态校验 | ruff / black / isort | 配置见根目录 `pyproject.toml`；一键门禁见 `check_all.py` |
+| 测试 | pytest + pytest-cov + Playwright + hypothesis | 用例已落地（810 项 pytest，含 50 接口集成测试、统计报表 19 项、审计分析 22 项、通知增强 23 项、字典配置 23 项、API 网关 23 项、属性测试 9 项、溯源报告 12 项、指标埋点 11 项、结构化日志 11 项、数据迁移 10 项、部署配置 10 项、扫码批次查询 9 项与质检照片上传 15 项；3 项 E2E 全链路、57 项前端工具单测），方案见 `docs/test.md`；覆盖率见 `coverage_report.py`；E2E 见 `npm run e2e`；前端单测见 `npm run test:web`；接口压测见 `loadtest/`（Locust）；一键门禁见 `check_all.py` |
+| 拓展（可选） | UniApp（HBuilderX） | 质检员移动端（源码交付，含批次阈值只读查看），不含真机打包 |
 
 ---
 
@@ -45,20 +62,49 @@
 ```text
 cold-chain-trace-system/
 ├── README.md                    # 本文件：仓库门面与快速指引
+├── Dockerfile                   # Flask 应用镜像（python:3.11-slim，路线 B-4）
+├── docker-compose.yml           # Flask + MySQL 容器编排（健康检查/数据卷/网络）
+├── .dockerignore                # 构建上下文排除项（venv/缓存/敏感配置）
+├── .env.example                 # 部署环境变量模板（复制为 .env 填真实值）
 ├── AGENTS.md                    # 开发指引入口：边界、命令、约束、测试与规范
 ├── .gitignore                   # 排除 config.ini / venv / 缓存 / 日志
-├── pyproject.toml               # ruff / black / isort 配置
+├── pyproject.toml               # ruff / black / isort / coverage 配置
+├── check_all.py                 # 一键校验汇总脚本：ruff/black/isort/pytest/eslint/htmlhint 六项门禁
+├── coverage_report.py           # 测试覆盖率报告脚本：term-missing + XML + HTML + 阈值门禁
+├── playwright.config.mjs        # Playwright E2E 配置（轻量 mock 后端方案）
+├── e2e/                         # 全链路 E2E：模板渲染器 + mock 引擎 + 用例 + 退出包装器
+│   ├── render-templates.mjs     # 把 Jinja2 模板渲染为静态 HTML（无需 Flask）
+│   ├── mock-backend.mjs         # /api 请求 mock 与状态流转引擎
+│   ├── full-flow.spec.mjs       # Playwright 用例：登录→建批次→入库→出库→告警→质检→溯源
+│   ├── run-e2e.mjs              # 运行包装器：解析结果、保证测试通过后干净退出
+│   └── pages/                   # 渲染后的静态 HTML（脚本生成）
+├── web-tests/                   # 前端工具单测（Node 内置 node:test，共 57 例）
+│   ├── table-enhance.test.js    # 表格增强工具纯函数测试（10 例）
+│   ├── scan-quality.test.js     # 扫码解析纯函数测试（11 例）
+│   ├── offline-queue.test.js    # 离线队列状态机测试（17 例）
+│   ├── offline-store.test.js    # 离线存储与补传调度测试（14 例）
+│   └── photo.test.js            # 质检照片表单构造/URL 拼装测试（5 例）
+├── loadtest/                    # 接口性能压测（Locust，真实 Flask+MySQL）
+│   ├── locustfile.py            # 压测用户行为：只读为主、告警确认可控
+│   ├── requirements-loadtest.txt # 压测依赖精确版本（locust==2.32.10）
+│   └── README.md                # 压测运行方式、场景、结果说明与污染控制
 ├── cold_chain/                  # 后端服务源码（部署工作目录）
 │   ├── app.py                   # Flask 应用入口：加载配置、注册蓝图、异常捕获
 │   ├── init_env.py              # 一键初始化：装依赖、建库、启动服务
 │   ├── requirements.txt         # 精确版本依赖清单
 │   ├── common/                  # 公共层：响应封装、常量、异常码、JWT、日志
 │   ├── config/                  # 配置层：config.py、config.ini.example（模板）
-│   ├── db/                      # schema.sql：9 张表建表脚本
+│   ├── db/                      # schema.sql：17 张表建表脚本
 │   ├── model/                   # 数据访问层：各表读写封装
 │   ├── service/                 # 业务规则层：滞环判定、权限、质检备注、溯源等
-│   ├── route/                   # 应用层：6 个蓝图，25 个接口
+│   ├── gateway/                 # API 网关前置拦截层：请求追踪/限流/安全头/访问日志（FR-19）
+│   ├── metrics/                 # Prometheus 指标埋点：四类指标 + /metrics 运维端点（路线 B-1）
+│   ├── logging_config/          # 结构化日志：JSON Formatter + 请求 ID + 分级落盘（路线 B-2）
+│   ├── alembic.ini              # 数据迁移配置（脚本位置/版本表，无连接串）
+│   ├── migrations/              # Alembic 基线迁移：env.py + versions 基线 no-op（路线 B-3）
+│   ├── route/                   # 应用层：18 个业务蓝图，72 个接口（另含页面与静态资源蓝图）
 │   ├── simulator/               # 温湿度仿真脚本（独立进程）
+│   ├── static/js/table-enhance.js # 通用表格增强工具：本地排序/搜索/CSV 导出（纯前端）
 │   └── logs/                    # 本地日志目录（仅保留 .gitkeep）
 ├── docs/                        # 全套 Markdown 文档（见下方索引）
 └── .workbuddy/                  # 会话记忆与工作记录
@@ -77,14 +123,15 @@ cold-chain-trace-system/
 | [`docs/可行性分析报告.md`](docs/可行性分析报告.md) | 独立可行性分析报告（技术/经济/操作/进度） |
 | [`docs/proposal.md`](docs/proposal.md) | 方案设计：五层架构、模块职责、业务数据流、规则判定逻辑 |
 | [`docs/plan.md`](docs/plan.md) | 实施计划：WBS、里程碑、RePPIT 实现步骤、验收标准 |
-| [`docs/需求规格说明书.md`](docs/需求规格说明书.md) | FR-01～FR-09、BR-01～BR-05、NFR-01～NFR-11 |
+| [`docs/需求规格说明书.md`](docs/需求规格说明书.md) | FR-01～FR-13、BR-01～BR-05、NFR-01～NFR-11 |
 | [`docs/概要设计说明书.md`](docs/概要设计说明书.md) | 总体架构、模块划分、接口设计、业务规则概要策略 |
 | [`docs/详细设计说明书.md`](docs/详细设计说明书.md) | 函数级设计、5 个核心算法伪代码、前端页面映射 |
-| [`docs/数据库设计文档.md`](docs/数据库设计文档.md) | E-R 文字说明、9 张表结构、建表 SQL、数据字典 |
-| [`docs/页面规划说明书.md`](docs/页面规划说明书.md) | 8 个页面的布局、组件字段、交互、权限与演示路径 |
-| [`docs/api.md`](docs/api.md) | 25 个接口的请求参数、响应结构与错误码 |
+| [`docs/数据库设计文档.md`](docs/数据库设计文档.md) | E-R 文字说明、17 张表结构、建表 SQL、数据字典 |
+| [`docs/页面规划说明书.md`](docs/页面规划说明书.md) | 13 个页面的布局、组件字段、交互、权限与演示路径 |
+| [`docs/api.md`](docs/api.md) | 72 个接口的请求参数、响应结构与错误码 |
 | [`docs/error_spec.md`](docs/error_spec.md) | 异常分类、统一错误码、分层处理、幂等设计 |
 | [`docs/config.md`](docs/config.md) | 配置项、读取优先级、阈值默认值、密钥管理、禁止硬编码清单 |
+| [`docs/部署说明-docker.md`](docs/部署说明-docker.md) | Docker Compose 部署 Flask+MySQL：步骤、环境变量覆盖机制、安全提示 |
 | [`docs/部署说明.md`](docs/部署说明.md) | 零基础部署步骤、21 条常见报错排查、封闭环境迁移 |
 | [`docs/test.md`](docs/test.md) | 测试方案：15 张用例表、121 个用例、覆盖矩阵 |
 | [`docs/答辩讲稿.md`](docs/答辩讲稿.md) | 答辩讲稿与六步演示路径 |
@@ -137,13 +184,15 @@ python simulator/simulate_env.py
 | --- | --- |
 | RePPIT 文档（research / proposal / plan / test） | 已完成 |
 | 软件工程正式报告与配套规范文档 | 已完成 |
-| 数据库建表 SQL（9 张表） | 已完成 |
+| 数据库建表 SQL（17 张表，含设备台账、FR-18 字典/配置表、FR-19 网关访问日志表与 FR-21 质检照片表） | 已完成 |
 | 后端分层骨架与核心业务规则 | 已完成 |
 | 温湿度仿真脚本 | 已完成 |
-| **Web 前端页面（Bootstrap + ECharts）** | **待补充实现** |
-| **自动化 pytest 用例** | **待补充实现**，方案见 [`docs/test.md`](docs/test.md) |
+| Web 前端页面（Bootstrap + ECharts） | 已完成（含批次生命周期看板 P12、通用表格增强工具：本地排序/搜索/CSV 导出） |
+| 自动化 pytest 用例 | 已完成（810 项，含 50 接口集成测试 72 项、统计报表 19 项、审计分析 22 项、通知增强 23 项、字典配置 23 项、API 网关 23 项、属性测试 9 项、溯源报告 12 项、指标埋点 11 项、结构化日志 11 项、数据迁移 10 项、部署配置 10 项、扫码批次查询 9 项、质检照片上传 15 项），方案见 [`docs/test.md`](docs/test.md) |
+| 前端工具单测 | 已完成（57 例，`npm run test:web`，Node 内置 node:test，无额外依赖）：表格增强 10 + 扫码解析 11 + 离线队列状态机 17 + 离线存储调度 14 + 质检照片 5 |
+| 接口性能压测脚本 | 已完成（`loadtest/locustfile.py`，Locust，真实 Flask+MySQL，只读为主、告警确认默认关闭；脚本与说明见 `loadtest/README.md`） |
 
-> 测试方案（含滞环告警、权限校验、批次溯源、质检备注等多类用例）已完整设计，参见 [`docs/test.md`](docs/test.md)；自动化用例文件将在后续阶段补齐。
+> 测试方案（含滞环告警、权限校验、批次溯源、质检备注、批次看板、50 接口集成等多类用例）已完整设计，参见 [`docs/test.md`](docs/test.md)；自动化用例已落地于 `cold_chain/tests/`，其中 `test_api_integration.py` 覆盖全部 50 个接口的异常/边界/权限场景。
 
 ---
 
@@ -153,11 +202,15 @@ python simulator/simulate_env.py
 - 命名统一：变量与函数 `snake_case`，类名 `PascalCase`，常量大写 `SNAKE_CASE`
 - 代码添加中文详细注释，便于答辩讲解与代理维护
 - 同一业务逻辑仅保留一种实现，由业务规则层统一提供
-- 静态校验工具配置见 `pyproject.toml`（ruff / black / isort）
+- 静态校验工具配置见 `pyproject.toml`（ruff / black / isort）；运行 `python check_all.py` 一键汇总全部六项门禁（默认全跑，亦支持 `--only`/`--skip`/`--list`）
+- 测试覆盖率用 `python coverage_report.py` 生成（`coverage.xml`、`htmlcov/index.html`），统计范围见 `pyproject.toml` 的 `[tool.coverage.*]`；`--fail-under 80` 可作答辩质量门槛
+- 全链路 E2E 用 `npm run e2e` 运行（自动先渲染模板再执行 Playwright 用例），采用 mock 后端不启动 Flask、不连 MySQL；首次需 `npx playwright install chromium` 下载内核
+- 前端工具单测用 `npm run test:web` 运行（Node 内置 `node:test`，无需额外依赖），验证 `table-enhance.js` 的 CSV 转义/排序/过滤/导出纯函数、`scan.js` 的扫码解析、`offline-queue.js`/`offline-store.js` 的离线队列状态机与补传调度、`photo.js` 的照片表单构造与 URL 拼装
+- 接口性能压测用 `locust -f loadtest/locustfile.py --host http://127.0.0.1:5000` 运行（依赖 `loadtest/requirements-loadtest.txt`），目标为真实 Flask+MySQL；压测前须调大 `config.ini` 的 `login_max_attempts`，告警确认写操作默认关闭
 - 接口、字段或业务规则变更时，必须同步更新对应 Markdown 文档
 
 ---
 
 ## 8. 范围边界
 
-当前版本为**架构与文档底座**：后端分层骨架、核心业务规则、数据库脚本与全套文档已就绪，后续迭代补齐 Web 前端、自动化测试与剩余 TODO 业务桩。Web 管理端为核心必做功能，UniApp 移动端仅文档设计；不开放温湿度原始数据人工录入入口，不引入复杂控制算法。所有业务动作由人工最终确认，代码变更须人工审核后再上传。
+当前版本 Web 管理端（13 项必做功能 + FR-14 冷链设备台账商业化增值模块 + FR-15 统计报表中心授权增值模块 + FR-16 操作日志审计分析授权增值模块 + FR-17 站内通知中心增强授权增值模块 + FR-18 数据字典与参数配置授权增值模块 + FR-19 API 网关层授权增值模块 + Web 功能深化（通用表格增强工具）+ 接口性能压测支撑（Locust）+ 属性测试（hypothesis）+ 全链路溯源报告 PDF（路线 C）+ Prometheus 指标埋点（路线 B-1）+ 结构化日志（路线 B-2）+ Alembic 数据迁移（路线 B-3）+ Docker Compose 部署配置（路线 B-4））已完整实现并可演示；UniApp 质检员移动端已完成代码开发（源码交付，不含真机打包）。不开放温湿度原始数据人工录入入口，不引入复杂控制算法。阈值判定按【批次覆盖 → 品类模板 → 档案兜底】三级优先级解析（FR-13，已授权新增）。FR-14 设备台账面向付费场景设计、解决生鲜冷链真实痛点，为已授权新增模块，不编造商业化落地案例。所有业务动作由人工最终确认，代码变更须人工审核后再上传。

@@ -1,0 +1,179 @@
+{% extends "layout.html" %}
+{% block title %}基础档案 - 冷链溯源监测系统{% endblock %}
+{% block page_name %}基础档案{% endblock %}
+{% block content %}
+<ul class="nav nav-tabs mb-3" id="tab-bar">
+  <li class="nav-item">
+    <button class="nav-link active" type="button" data-tab="cold">冷库档案</button>
+  </li>
+  <li class="nav-item">
+    <button class="nav-link" type="button" data-tab="vehicle">冷链车辆档案</button>
+  </li>
+</ul>
+
+<div id="tab-cold">
+  <div class="card mb-3">
+    <div class="card-body">
+      <button class="btn btn-sm btn-success" type="button" id="cold-create-btn">新增冷库</button>
+      <span class="text-muted small ms-2">温度、湿度两组阈值须分别满足：滞环解除阈值 &lt; 告警上限。</span>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-body">
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-2">
+          <thead>
+            <tr>
+              <th scope="col">编号</th>
+              <th scope="col">名称</th>
+              <th scope="col">品类</th>
+              <th scope="col">温度上限</th>
+              <th scope="col">温度滞环</th>
+              <th scope="col">湿度上限</th>
+              <th scope="col">湿度滞环</th>
+              <th scope="col" class="text-end">操作</th>
+            </tr>
+          </thead>
+          <tbody id="cold-body"></tbody>
+        </table>
+      </div>
+      <div class="d-flex justify-content-end" id="cold-pagination"></div>
+    </div>
+  </div>
+</div>
+
+<div id="tab-vehicle" class="d-none">
+  <div class="card mb-3">
+    <div class="card-body">
+      <button class="btn btn-sm btn-success" type="button" id="vehicle-create-btn">新增车辆</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-body">
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-2">
+          <thead>
+            <tr>
+              <th scope="col">车牌</th>
+              <th scope="col">承运商</th>
+              <th scope="col">车型</th>
+              <th scope="col">温度上限</th>
+              <th scope="col">温度滞环</th>
+              <th scope="col">湿度上限</th>
+              <th scope="col">湿度滞环</th>
+              <th scope="col" class="text-end">操作</th>
+            </tr>
+          </thead>
+          <tbody id="vehicle-body"></tbody>
+        </table>
+      </div>
+      <div class="d-flex justify-content-end" id="vehicle-pagination"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="cold-modal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="cold-modal-title">新增冷库</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label" for="cold-code">冷库编号</label>
+            <input class="form-control" id="cold-code">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="cold-name">冷库名称</label>
+            <input class="form-control" id="cold-name">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="cold-category">存储品类</label>
+            <input class="form-control" id="cold-category">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="cold-remark">备注</label>
+            <input class="form-control" id="cold-remark">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="cold-temp-upper">温度告警上限（℃）</label>
+            <input class="form-control" id="cold-temp-upper" type="number" step="0.01">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="cold-temp-lower">温度滞环解除阈值（℃）</label>
+            <input class="form-control" id="cold-temp-lower" type="number" step="0.01">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="cold-hum-upper">湿度告警上限（%）</label>
+            <input class="form-control" id="cold-hum-upper" type="number" step="0.01">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="cold-hum-lower">湿度滞环解除阈值（%）</label>
+            <input class="form-control" id="cold-hum-lower" type="number" step="0.01">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" type="button" data-bs-dismiss="modal">取消</button>
+        <button class="btn btn-primary" type="button" id="cold-submit">保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="vehicle-modal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="vehicle-modal-title">新增车辆</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label" for="vehicle-plate">车牌号</label>
+            <input class="form-control" id="vehicle-plate">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="vehicle-carrier">承运商</label>
+            <input class="form-control" id="vehicle-carrier">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="vehicle-type">车型</label>
+            <input class="form-control" id="vehicle-type">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="vehicle-remark">备注</label>
+            <input class="form-control" id="vehicle-remark">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="vehicle-temp-upper">温度告警上限（℃）</label>
+            <input class="form-control" id="vehicle-temp-upper" type="number" step="0.01">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="vehicle-temp-lower">温度滞环解除阈值（℃）</label>
+            <input class="form-control" id="vehicle-temp-lower" type="number" step="0.01">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="vehicle-hum-upper">湿度告警上限（%）</label>
+            <input class="form-control" id="vehicle-hum-upper" type="number" step="0.01">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="vehicle-hum-lower">湿度滞环解除阈值（%）</label>
+            <input class="form-control" id="vehicle-hum-lower" type="number" step="0.01">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" type="button" data-bs-dismiss="modal">取消</button>
+        <button class="btn btn-primary" type="button" id="vehicle-submit">保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block page_scripts %}
+<script src="{{ url_for('static', filename='js/pages/archives.js') }}"></script>
+{% endblock %}

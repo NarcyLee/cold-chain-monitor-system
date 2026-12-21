@@ -1,0 +1,65 @@
+{% extends "layout.html" %}
+{% block title %}溯源查询 - 冷链溯源监测系统{% endblock %}
+{% block page_name %}溯源查询{% endblock %}
+{% block content %}
+<div class="card mb-3">
+  <div class="card-body">
+    <form class="row g-2 align-items-end" id="trace-form">
+      <div class="col-auto">
+        <label class="form-label" for="trace-batch">批次编号</label>
+        <input class="form-control form-control-sm" id="trace-batch" required>
+      </div>
+      <div class="col-auto">
+        <button class="btn btn-sm btn-primary" type="submit">查询</button>
+      </div>
+      <div class="col-auto ms-auto">
+        <button class="btn btn-sm btn-outline-primary" type="button" id="trace-pdf-btn" data-roles="admin,operator">导出溯源报告 PDF</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="trace-result" class="d-none">
+  <div class="card mb-3">
+    <div class="card-body">
+      <h6 class="mb-3">基础信息</h6>
+      <div id="trace-base"></div>
+    </div>
+  </div>
+  <div class="card mb-3">
+    <div class="card-body">
+      <h6 class="mb-3">流转记录（仓储段 + 转运段）</h6>
+      <div id="trace-transfers"></div>
+    </div>
+  </div>
+  <div class="card mb-3">
+    <div class="card-body">
+      <h6 class="mb-3">温湿度曲线</h6>
+      <div class="chart-box" id="trace-chart"></div>
+    </div>
+  </div>
+  <div class="card mb-3">
+    <div class="card-body">
+      <h6 class="mb-3">告警记录</h6>
+      <div id="trace-alarms"></div>
+    </div>
+  </div>
+  <div class="card mb-3">
+    <div class="card-body">
+      <h6 class="mb-3">质检记录</h6>
+      <div id="trace-quality"></div>
+    </div>
+  </div>
+  <div class="card mb-3">
+    <div class="card-body">
+      <h6 class="mb-3">采集设备（关联台账）</h6>
+      <div id="trace-equipment"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block page_scripts %}
+<script src="{{ url_for('static', filename='vendor/js/echarts.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/report.js') }}"></script>
+<script src="{{ url_for('static', filename='js/pages/trace.js') }}"></script>
+{% endblock %}

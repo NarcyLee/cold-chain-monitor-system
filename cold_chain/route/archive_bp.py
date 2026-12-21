@@ -4,6 +4,7 @@ from flask import Blueprint, request
 
 from common.constants import ROLE_ADMIN
 from common.jwt_util import extract_token
+from common.paging import parse_paging
 from common.resp import page_result, success
 from service import archive_service, auth_service
 
@@ -13,20 +14,26 @@ archive_bp = Blueprint("archive", __name__, url_prefix="/api")
 def _current_admin():
     """从 token 解析当前管理员，角色校验由 auth_service 完成。"""
     payload = auth_service.check_permission(
-        extract_token(request.headers.get("Authorization")), [ROLE_ADMIN])
+        extract_token(request.headers.get("Authorization")), [ROLE_ADMIN]
+    )
     return payload["username"]
 
 
 # ---------------- 冷库档案 ----------------
 
+
 @archive_bp.get("/cold-storages")
 def list_cold_storages():
-    """冷库档案列表。"""
-    args = request.args
-    page = args.get("page", 1, type=int)
-    page_size = args.get("page_size", 20, type=int)
-    items = archive_service.list_cold_storages(args, page, page_size)
-    return page_result(items, len(items), page, page_size)
+    """冷库档案列表；档案维护仅管理员，查询同样要求管理员身份。"""
+    _current_admin()
+    page, page_size = parse_paging(request.args)
+    items = archive_service.list_cold_storages(request.args, page, page_size)
+    return page_result(
+        items,
+        archive_service.list_cold_storages_total(request.args),
+        page,
+        page_size,
+    )
 
 
 @archive_bp.post("/cold-storages")
@@ -40,19 +47,23 @@ def create_cold_storage():
 def update_cold_storage(archive_id):
     """修改冷库档案。"""
     data = request.get_json() or {}
-    return success(archive_service.update_cold_storage(archive_id, data, _current_admin()))
+    return success(
+        archive_service.update_cold_storage(archive_id, data, _current_admin())
+    )
 
 
 # ---------------- 冷链车辆档案 ----------------
 
+
 @archive_bp.get("/vehicles")
 def list_vehicles():
-    """冷链车辆档案列表。"""
-    args = request.args
-    page = args.get("page", 1, type=int)
-    page_size = args.get("page_size", 20, type=int)
-    items = archive_service.list_vehicles(args, page, page_size)
-    return page_result(items, len(items), page, page_size)
+    """冷链车辆档案列表；同样仅管理员可查看。"""
+    _current_admin()
+    page, page_size = parse_paging(request.args)
+    items = archive_service.list_vehicles(request.args, page, page_size)
+    return page_result(
+        items, archive_service.list_vehicles_total(request.args), page, page_size
+    )
 
 
 @archive_bp.post("/vehicles")

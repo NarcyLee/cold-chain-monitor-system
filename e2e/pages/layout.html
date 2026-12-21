@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>冷链两段溯源监测系统</title>
+  <link rel="stylesheet" href="/static/vendor/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body class="app-body">
+
+<header class="app-topbar">
+  <div class="app-topbar-brand">冷链两段溯源监测系统</div>
+  <div class="app-topbar-right">
+    <a class="app-bell" href="/notifications" aria-label="站内通知" data-roles="all">
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
+        <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+      </svg>
+      <span class="app-bell-badge d-none" id="notify-badge">0</span>
+    </a>
+    <span class="app-user" id="current-user">-</span>
+    <button class="btn btn-sm btn-outline-light" type="button" id="logout-btn">退出登录</button>
+  </div>
+</header>
+<div class="app-shell">
+  <nav class="app-sidebar" id="app-sidebar" aria-label="主导航">
+    <a class="app-nav-link" href="/dashboard" data-roles="all">生命周期看板</a>
+    <a class="app-nav-link" href="/batches" data-roles="all">批次管理</a>
+    <a class="app-nav-link" href="/monitor" data-roles="all">温湿度看板</a>
+    <a class="app-nav-link" href="/alarms" data-roles="all">告警管理</a>
+    <a class="app-nav-link" href="/trace" data-roles="all">溯源查询</a>
+    <a class="app-nav-link" href="/routes" data-roles="all">运输路线</a>
+    <a class="app-nav-link" href="/quality" data-roles="inspector,admin">质检管理</a>
+    <a class="app-nav-link" href="/accounts" data-roles="admin">账号与日志</a>
+    <a class="app-nav-link" href="/archives" data-roles="admin">基础档案</a>
+    <a class="app-nav-link" href="/thresholds" data-roles="admin">阈值模板</a>
+    <a class="app-nav-link" href="/equipment" data-roles="all">设备台账</a>
+    <a class="app-nav-link" href="/statistics" data-roles="all">统计报表</a>
+    <a class="app-nav-link" href="/audit" data-roles="admin">审计分析</a>
+    <a class="app-nav-link" href="/dictionary" data-roles="all">数据字典</a>
+    <a class="app-nav-link" href="/gateway" data-roles="admin">API 网关</a>
+  </nav>
+  <main class="app-content">
+    <nav aria-label="面包屑">
+      <ol class="breadcrumb">
+        <li class="breadcrumb-item active" aria-current="page">页面</li>
+      </ol>
+    </nav>
+    
+  </main>
+</div>
+
+<script src="/static/vendor/js/bootstrap.bundle.min.js"></script>
+<script src="/static/js/request.js"></script>
+<script src="/static/js/common.js"></script>
+
+<script>window.App.initLayout();</script>
+
+
+</body>
+</html>

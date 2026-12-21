@@ -1,0 +1,91 @@
+{% extends "layout.html" %}
+{% block title %}阈值模板 - 冷链溯源监测系统{% endblock %}
+{% block page_name %}品类阈值模板{% endblock %}
+{% block content %}
+<div class="card mb-3">
+  <div class="card-body">
+    <button class="btn btn-sm btn-success" type="button" id="tpl-create-btn">新增模板</button>
+    <span class="text-muted small ms-2">
+      阈值三级优先级：批次覆盖 → 品类模板 → 档案兜底；温度、湿度两组阈值须分别满足：滞环解除阈值 &lt; 告警上限。
+    </span>
+  </div>
+</div>
+<div class="card">
+  <div class="card-body">
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle mb-2">
+        <thead>
+          <tr>
+            <th scope="col">品类</th>
+            <th scope="col">温度上限</th>
+            <th scope="col">温度滞环</th>
+            <th scope="col">湿度上限</th>
+            <th scope="col">湿度滞环</th>
+            <th scope="col">备注</th>
+            <th scope="col" class="text-end">操作</th>
+          </tr>
+        </thead>
+        <tbody id="tpl-body"></tbody>
+      </table>
+    </div>
+    <div class="d-flex justify-content-end" id="tpl-pagination"></div>
+  </div>
+</div>
+
+<div class="card mt-3">
+  <div class="card-body">
+    <h6 class="card-title">查看批次生效阈值</h6>
+    <div class="input-group mb-2" style="max-width: 420px;">
+      <input class="form-control" id="batch-no-input" placeholder="输入批次编号">
+      <button class="btn btn-outline-primary" type="button" id="batch-threshold-btn">查询</button>
+    </div>
+    <div id="batch-threshold-result" class="small text-muted">输入批次编号后显示三级解析结果及各字段来源。</div>
+  </div>
+</div>
+
+<div class="modal fade" id="tpl-modal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="tpl-modal-title">新增模板</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label" for="tpl-category">品类</label>
+            <input class="form-control" id="tpl-category">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="tpl-remark">备注</label>
+            <input class="form-control" id="tpl-remark">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="tpl-temp-upper">温度告警上限（℃）</label>
+            <input class="form-control" id="tpl-temp-upper" type="number" step="0.01">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="tpl-temp-lower">温度滞环解除阈值（℃）</label>
+            <input class="form-control" id="tpl-temp-lower" type="number" step="0.01">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="tpl-hum-upper">湿度告警上限（%）</label>
+            <input class="form-control" id="tpl-hum-upper" type="number" step="0.01">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="tpl-hum-lower">湿度滞环解除阈值（%）</label>
+            <input class="form-control" id="tpl-hum-lower" type="number" step="0.01">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" type="button" data-bs-dismiss="modal">取消</button>
+        <button class="btn btn-primary" type="button" id="tpl-submit">保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block page_scripts %}
+<script src="{{ url_for('static', filename='js/pages/thresholds.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,167 @@
+/* 冷链溯源监测系统 Web 端全局样式 */
+
+:root {
+  --app-topbar-height: 56px;
+  --app-sidebar-width: 200px;
+  --app-primary: #1f6feb;
+  --app-bg: #f5f7fa;
+}
+
+/* -------------------- 主框架 -------------------- */
+.app-body {
+  margin: 0;
+  padding-top: var(--app-topbar-height);
+  background: var(--app-bg);
+}
+
+.app-topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1030;
+  height: var(--app-topbar-height);
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #12263f;
+  color: #ffffff;
+}
+
+.app-topbar-brand {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.app-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.app-user {
+  font-size: 14px;
+  color: #cdd6e4;
+}
+
+/* 顶栏通知铃铛：相对定位承载未读红点 */
+.app-bell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  color: #cdd6e4;
+  text-decoration: none;
+}
+
+.app-bell:hover {
+  color: #ffffff;
+}
+
+.app-bell-badge {
+  position: absolute;
+  top: -6px;
+  right: -8px;
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: #dc3545;
+  color: #ffffff;
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.app-shell {
+  display: flex;
+  min-height: calc(100vh - var(--app-topbar-height));
+}
+
+.app-sidebar {
+  flex-shrink: 0;
+  width: var(--app-sidebar-width);
+  padding: 16px 0;
+  background: #ffffff;
+  border-right: 1px solid #e5e9f0;
+}
+
+.app-nav-link {
+  display: block;
+  padding: 10px 20px;
+  font-size: 14px;
+  color: #3b4a5e;
+  text-decoration: none;
+  border-left: 3px solid transparent;
+}
+
+.app-nav-link:hover {
+  color: var(--app-primary);
+  background: #f0f4fa;
+}
+
+.app-nav-link.active {
+  font-weight: 600;
+  color: var(--app-primary);
+  background: #eaf2ff;
+  border-left-color: var(--app-primary);
+}
+
+.app-content {
+  flex: 1;
+  padding: 20px 24px;
+  overflow-x: auto;
+}
+
+/* -------------------- 登录页 -------------------- */
+.login-body {
+  min-height: 100vh;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #12263f 0%, #1f4d8f 100%);
+}
+
+.login-card {
+  width: 360px;
+  max-width: 92vw;
+  border: none;
+}
+
+/* -------------------- 提示与图表 -------------------- */
+.app-toast-container {
+  position: fixed;
+  top: 70px;
+  right: 20px;
+  z-index: 1080;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 340px;
+}
+
+.app-toast {
+  margin: 0;
+}
+
+.chart-box {
+  width: 100%;
+  height: 360px;
+}
+
+.empty-hint {
+  padding: 24px 0;
+  text-align: center;
+  color: #8a94a6;
+}
+
+/* -------------------- 响应式 -------------------- */
+@media (max-width: 768px) {
+  .app-sidebar {
+    display: none;
+  }
+
+  .app-content {
+    padding: 16px;
+  }
+}

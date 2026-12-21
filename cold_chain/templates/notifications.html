@@ -1,0 +1,102 @@
+{% extends "layout.html" %}
+{% block title %}站内通知 - 冷链溯源监测系统{% endblock %}
+{% block page_name %}站内通知{% endblock %}
+{% block content %}
+{# FR-16 增强：统计卡片 + 分类/优先级筛选 + 一键已读；原筛选与标记已读保留 #}
+<div class="row g-3 mb-3" id="notify-stats">
+  <div class="col-md-3">
+    <div class="card"><div class="card-body">
+      <div class="text-muted small">未读通知</div>
+      <div class="h4 mb-0" id="notify-unread">-</div>
+    </div></div>
+  </div>
+  <div class="col-md-3">
+    <div class="card"><div class="card-body">
+      <div class="text-muted small">告警类</div>
+      <div class="h4 mb-0" id="notify-cat-alarm">-</div>
+    </div></div>
+  </div>
+  <div class="col-md-3">
+    <div class="card"><div class="card-body">
+      <div class="text-muted small">质检类</div>
+      <div class="h4 mb-0" id="notify-cat-quality">-</div>
+    </div></div>
+  </div>
+  <div class="col-md-3">
+    <div class="card"><div class="card-body">
+      <div class="text-muted small">高优先级</div>
+      <div class="h4 mb-0" id="notify-pri-high">-</div>
+    </div></div>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body">
+    <form class="row g-2 align-items-end" id="filter-form">
+      <div class="col-auto">
+        <label class="form-label" for="filter-read">状态</label>
+        <select class="form-select form-select-sm" id="filter-read">
+          <option value="">全部</option>
+          <option value="0">未读</option>
+          <option value="1">已读</option>
+        </select>
+      </div>
+      <div class="col-auto">
+        <label class="form-label" for="filter-category">分类</label>
+        <select class="form-select form-select-sm" id="filter-category">
+          <option value="">全部</option>
+          <option value="alarm">告警</option>
+          <option value="quality">质检</option>
+          <option value="system">系统</option>
+        </select>
+      </div>
+      <div class="col-auto">
+        <label class="form-label" for="filter-priority">优先级</label>
+        <select class="form-select form-select-sm" id="filter-priority">
+          <option value="">全部</option>
+          <option value="high">高</option>
+          <option value="normal">中</option>
+          <option value="low">低</option>
+        </select>
+      </div>
+      <div class="col-auto">
+        <button class="btn btn-sm btn-primary" type="submit">查询</button>
+      </div>
+      <div class="col-auto ms-auto">
+        <button class="btn btn-sm btn-outline-secondary" type="button" id="read-selected-btn">标记所选已读</button>
+        <button class="btn btn-sm btn-outline-success" type="button" id="read-all-btn">一键全部已读</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-body">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-2">
+        <thead>
+          <tr>
+            <th scope="col">
+              <input class="form-check-input" type="checkbox" id="check-all" aria-label="全选">
+            </th>
+            <th scope="col">状态</th>
+            <th scope="col">分类</th>
+            <th scope="col">优先级</th>
+            <th scope="col">标题</th>
+            <th scope="col">内容</th>
+            <th scope="col">批次</th>
+            <th scope="col">时间</th>
+            <th scope="col">已读时间</th>
+            <th scope="col" class="text-end">操作</th>
+          </tr>
+        </thead>
+        <tbody id="notification-body"></tbody>
+      </table>
+    </div>
+    <div class="d-flex justify-content-end" id="pagination"></div>
+  </div>
+</div>
+{% endblock %}
+{% block page_scripts %}
+<script src="{{ url_for('static', filename='js/pages/notifications.js') }}"></script>
+{% endblock %}

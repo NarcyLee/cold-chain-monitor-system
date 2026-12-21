@@ -43,6 +43,7 @@ build/
 dist/
 *.egg-info/
 .eggs/
+node_modules/
 
 # 6. 运行日志（保留目录占位文件）
 *.log
@@ -65,3 +66,7 @@ Thumbs.db
 
 # 9. 代理会话记忆与内部工作记录（不入库）
 .workbuddy/
+
+# 10. 第三方模板与工具备份（非项目源码，不入库）
+moban946/
+*.isorted

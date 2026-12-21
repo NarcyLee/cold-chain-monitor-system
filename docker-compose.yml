@@ -1,0 +1,67 @@
+# 冷链两段溯源监测系统容器编排（路线 B-4）
+# 编排两个服务：mysql（数据库）+ web（Flask 应用）。
+# 所有敏感值通过 .env 注入（见 .env.example），不写死在文件里。
+# 不侵入业务代码：应用镜像只运行既有 app.py，配置经环境变量覆盖。
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: cold-chain-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请在 .env 设置 MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: cold_chain_demo
+      MYSQL_USER: cold_chain
+      MYSQL_PASSWORD: ${DB_PASSWORD:?请在 .env 设置 DB_PASSWORD}
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - cold-chain-net
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: cold-chain-web
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      # 覆盖 config.ini 中的敏感项（key.upper() 机制）
+      PASSWORD: ${DB_PASSWORD:?请在 .env 设置 DB_PASSWORD}
+      TOKEN_SECRET: ${TOKEN_SECRET:?请在 .env 设置 TOKEN_SECRET}
+      # 服务监听（容器内监听所有网卡）
+      FLASK_HOST: 0.0.0.0
+      FLASK_PORT: "5000"
+      TZ: Asia/Shanghai
+    ports:
+      - "${WEB_PORT:-5000}:5000"
+    volumes:
+      # 结构化日志落盘到宿主机，便于查阅（不写业务表）
+      - ./logs:/app/logs
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/login', timeout=3)\" || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - cold-chain-net
+
+volumes:
+  mysql-data:
+
+networks:
+  cold-chain-net:
+    driver: bridge

@@ -13,4 +13,6 @@ def fail(code, message, data=None):
 
 def page_result(items, total, page=1, page_size=20):
     """分页列表响应结构。"""
-    return success({"list": items, "total": total, "page": page, "page_size": page_size})
+    return success(
+        {"list": items, "total": total, "page": page, "page_size": page_size}
+    )

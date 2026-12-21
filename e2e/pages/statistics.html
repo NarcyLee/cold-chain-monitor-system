@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>统计报表中心 - 冷链溯源监测系统</title>
+  <link rel="stylesheet" href="/static/vendor/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body class="app-body">
+
+<header class="app-topbar">
+  <div class="app-topbar-brand">冷链两段溯源监测系统</div>
+  <div class="app-topbar-right">
+    <a class="app-bell" href="/notifications" aria-label="站内通知" data-roles="all">
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
+        <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+      </svg>
+      <span class="app-bell-badge d-none" id="notify-badge">0</span>
+    </a>
+    <span class="app-user" id="current-user">-</span>
+    <button class="btn btn-sm btn-outline-light" type="button" id="logout-btn">退出登录</button>
+  </div>
+</header>
+<div class="app-shell">
+  <nav class="app-sidebar" id="app-sidebar" aria-label="主导航">
+    <a class="app-nav-link" href="/dashboard" data-roles="all">生命周期看板</a>
+    <a class="app-nav-link" href="/batches" data-roles="all">批次管理</a>
+    <a class="app-nav-link" href="/monitor" data-roles="all">温湿度看板</a>
+    <a class="app-nav-link" href="/alarms" data-roles="all">告警管理</a>
+    <a class="app-nav-link" href="/trace" data-roles="all">溯源查询</a>
+    <a class="app-nav-link" href="/routes" data-roles="all">运输路线</a>
+    <a class="app-nav-link" href="/quality" data-roles="inspector,admin">质检管理</a>
+    <a class="app-nav-link" href="/accounts" data-roles="admin">账号与日志</a>
+    <a class="app-nav-link" href="/archives" data-roles="admin">基础档案</a>
+    <a class="app-nav-link" href="/thresholds" data-roles="admin">阈值模板</a>
+    <a class="app-nav-link" href="/equipment" data-roles="all">设备台账</a>
+    <a class="app-nav-link" href="/statistics" data-roles="all">统计报表</a>
+    <a class="app-nav-link" href="/audit" data-roles="admin">审计分析</a>
+    <a class="app-nav-link" href="/dictionary" data-roles="all">数据字典</a>
+    <a class="app-nav-link" href="/gateway" data-roles="admin">API 网关</a>
+  </nav>
+  <main class="app-content">
+    <nav aria-label="面包屑">
+      <ol class="breadcrumb">
+        <li class="breadcrumb-item active" aria-current="page">统计报表中心</li>
+      </ol>
+    </nav>
+    
+{# 统计报表中心：跨批次聚合统计，全角色只读，不改变任何业务状态 #}
+<div class="row g-3 mb-3" id="stat-cards">
+  <div class="col-md-2">
+    <div class="card"><div class="card-body">
+      <div class="text-muted small">批次总数</div>
+      <div class="h4 mb-0" id="stat-batch-total">-</div>
+    </div></div>
+  </div>
+  <div class="col-md-2">
+    <div class="card"><div class="card-body">
+      <div class="text-muted small">告警总数</div>
+      <div class="h4 mb-0" id="stat-alarm-total">-</div>
+    </div></div>
+  </div>
+  <div class="col-md-2">
+    <div class="card"><div class="card-body">
+      <div class="text-muted small">待处理告警</div>
+      <div class="h4 mb-0" id="stat-alarm-pending">-</div>
+    </div></div>
+  </div>
+  <div class="col-md-2">
+    <div class="card"><div class="card-body">
+      <div class="text-muted small">质检合格率</div>
+      <div class="h4 mb-0" id="stat-pass-rate">-</div>
+    </div></div>
+  </div>
+  <div class="col-md-2">
+    <div class="card"><div class="card-body">
+      <div class="text-muted small">平均温度</div>
+      <div class="h4 mb-0" id="stat-avg-temp">-</div>
+    </div></div>
+  </div>
+  <div class="col-md-2">
+    <div class="card"><div class="card-body">
+      <div class="text-muted small">平均湿度</div>
+      <div class="h4 mb-0" id="stat-avg-humidity">-</div>
+    </div></div>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body">
+    <form class="row g-2 align-items-end" id="stat-filter-form">
+      <div class="col-auto">
+        <label class="form-label" for="stat-start">起始日期</label>
+        <input class="form-control form-control-sm" type="date" id="stat-start">
+      </div>
+      <div class="col-auto">
+        <label class="form-label" for="stat-end">结束日期</label>
+        <input class="form-control form-control-sm" type="date" id="stat-end">
+      </div>
+      <div class="col-auto">
+        <button class="btn btn-sm btn-primary" type="submit">应用筛选</button>
+      </div>
+      <div class="col-auto">
+        <button class="btn btn-sm btn-outline-secondary" type="button" id="stat-reset">重置</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card h-100"><div class="card-body">
+      <h6 class="card-title">分组统计</h6>
+      <label class="form-label small" for="stat-dimension">统计维度</label>
+      <select class="form-select form-select-sm mb-3" id="stat-dimension">
+        <option value="batch_status">批次状态</option>
+        <option value="category">品类</option>
+        <option value="cold_storage">入库冷库</option>
+        <option value="alarm_type">告警类型</option>
+        <option value="quality_result">质检结论</option>
+        <option value="daily_trend">按日趋势</option>
+      </select>
+      <div class="chart-box" id="stat-group-chart" style="height:300px;"></div>
+    </div></div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100"><div class="card-body">
+      <h6 class="card-title">批次新建趋势</h6>
+      <div class="chart-box" id="stat-trend-chart" style="height:300px;"></div>
+      <p class="text-muted small mb-0 mt-2">
+        所有数据均由现有批次、告警、质检与温湿度记录实时聚合，纯只读展示，
+        不修改任何批次状态与原始数据。
+      </p>
+    </div></div>
+  </div>
+</div>
+
+  </main>
+</div>
+
+<script src="/static/vendor/js/bootstrap.bundle.min.js"></script>
+<script src="/static/js/request.js"></script>
+<script src="/static/js/common.js"></script>
+
+<script src="/static/js/pages/statistics.js"></script>
+
+
+</body>
+</html>

@@ -1,7 +1,14 @@
 Flask==3.0.0
 PyJWT==2.8.0
 PyMySQL==1.1.0
+reportlab==4.2.5
+pillow==13.0.0
+chardet==7.7.0
 ruff==0.1.15
 black==23.12.1
 isort==5.13.2
 pytest==7.4.4
+pytest-cov==4.1.0
+hypothesis==6.112.0
+prometheus_client==0.21.1
+alembic==1.14.1

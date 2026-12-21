@@ -8,9 +8,10 @@ from common.exception import (
     AccountOrPasswordError,
     ForbiddenError,
     UnauthorizedError,
-    ValidationError,
 )
-from common.jwt_util import generate_token, revoke_token, verify_token as _verify_token
+from common.jwt_util import generate_token, revoke_token
+from common.jwt_util import verify_token as _verify_token
+from dto.auth_dto import LoginDTO
 from model import user_model
 from service.log_service import write_log
 
@@ -27,19 +28,19 @@ def verify_password(password, password_hash):
 
 def login(username, password, ip):
     """登录校验：账号不存在与密码错误统一返回 2001，避免账号枚举。"""
-    if not username or not password:
-        raise ValidationError("账号或密码不能为空")
+    # 入参校验前置到 DTO：账号格式非法、密码为空统一抛 1001
+    dto = LoginDTO.from_dict({"username": username, "password": password})
 
-    user = user_model.get_user_by_username(username)
-    if not user or not verify_password(password, user["password_hash"]):
-        write_log(username or "", "login_failed", "账号或密码错误", ip)
+    user = user_model.get_user_by_username(dto.username)
+    if not user or not verify_password(dto.password, user["password_hash"]):
+        write_log(dto.username, "login_failed", "账号或密码错误", ip)
         raise AccountOrPasswordError()
     if user.get("status") != STATUS_USER_ENABLED:
-        write_log(username, "login_failed", "账号已禁用", ip)
+        write_log(dto.username, "login_failed", "账号已禁用", ip)
         raise AccountDisabledError()
 
     token = generate_token(user)
-    write_log(username, "login", "账号登录", ip)
+    write_log(dto.username, "login", "账号登录", ip)
     safe_user = {k: v for k, v in user.items() if k != "password_hash"}
     return {"token": token, "user": safe_user}
 
@@ -73,7 +74,8 @@ def check_permission(token, allow_roles):
     if isinstance(allow_roles, str):
         allow_roles = [allow_roles]
     if payload.get("role") not in allow_roles:
-        write_log(payload.get("username"), "forbidden_access",
-                  ",".join(allow_roles), "")
+        write_log(
+            payload.get("username"), "forbidden_access", ",".join(allow_roles), ""
+        )
         raise ForbiddenError()
     return payload

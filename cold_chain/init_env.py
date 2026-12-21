@@ -13,7 +13,13 @@ from pathlib import Path
 import pymysql
 from pymysql.err import MySQLError
 
-from common.constants import EPSILON, ROLE_ADMIN, ROLE_OPERATOR, STATUS_USER_ENABLED
+from common.constants import (
+    EPSILON,
+    ROLE_ADMIN,
+    ROLE_INSPECTOR,
+    ROLE_OPERATOR,
+    STATUS_USER_ENABLED,
+)
 from common.exception import ThresholdConfigError
 from config.config import (
     get_database_config,
@@ -21,7 +27,7 @@ from config.config import (
     load_config,
     validate_config,
 )
-from model import archive_model, user_model
+from model import archive_model, config_model, dict_model, equipment_model, user_model
 from service.auth_service import hash_password
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -31,11 +37,51 @@ SCHEMA_PATH = BASE_DIR / "db" / "schema.sql"
 SEED_ACCOUNTS = (
     ("admin", ROLE_ADMIN, os.getenv("SEED_ADMIN_PASSWORD", "admin")),
     ("operator01", ROLE_OPERATOR, os.getenv("SEED_OPERATOR_PASSWORD", "operator01")),
+    (
+        "inspector01",
+        ROLE_INSPECTOR,
+        os.getenv("SEED_INSPECTOR_PASSWORD", "inspector01"),
+    ),
 )
 
 # 演示档案标识（种子数据；四类阈值均取自 config 默认值，不在此处写死）
 COLD_STORAGE_CODE = "CS001"
 VEHICLE_PLATE_NO = "沪A00001"
+
+# 预置设备台账：仓储段与转运段各一台采集设备，编号唯一
+_SEED_EQUIPMENT = (
+    ("EQ001", "仓储温湿度采集器1号", "sensor", "冷库A区货架1"),
+    ("EQ002", "车载温湿度终端1号", "sensor", "冷链车辆"),
+)
+
+# 预置数据字典（FR-18）：业务枚举的中文说明，仅展示用，不改变判定逻辑
+_SEED_DATA_DICTS = (
+    ("role", "admin", "系统管理员", "账号、档案、参数维护与全局日志查看", 1),
+    ("role", "operator", "仓库操作员", "批次新建、入库出库、告警确认", 2),
+    ("role", "inspector", "质检员", "质检提交与批次溯源查询", 3),
+    ("batch_status", "new", "新建", "批次已创建，尚未入库", 1),
+    ("batch_status", "in_storage", "在库", "已入库，仓储段监测中", 2),
+    ("batch_status", "in_transit", "转运中", "已出库并绑定车辆，转运段监测中", 3),
+    ("alarm_type", "temp", "温度告警", "温度采集值超过告警上限触发", 1),
+    ("alarm_type", "humidity", "湿度告警", "湿度采集值超过告警上限触发", 2),
+    ("alarm_status", "pending", "未处理", "告警已触发，尚未确认处理", 1),
+    ("alarm_status", "confirmed", "已确认", "告警已由操作员或管理员确认", 2),
+    ("quality_result", "pass", "合格", "质检判定合格", 1),
+    ("quality_result", "fail", "不合格", "质检判定不合格", 2),
+    ("transfer_type", "inbound", "入库", "批次进入冷库仓储段", 1),
+    ("transfer_type", "outbound", "出库", "批次出库转运并绑定车辆", 2),
+)
+
+# 预置系统参数（FR-18）：config.ini 键的展示副本，均为只读展示，不接入业务判定
+_SEED_CONFIGS = (
+    ("simulator.seed", "20261201", "simulator", "温湿度仿真固定随机种子", "int"),
+    ("simulator.interval_seconds", "5", "simulator", "仿真采样间隔（秒）", "int"),
+    ("dashboard.series_limit", "20", "dashboard", "看板一次返回的时序点数", "int"),
+    ("dashboard.refresh_seconds", "3", "dashboard", "前端看板刷新间隔（秒）", "int"),
+    ("security.token_expire_hours", "2", "security", "token 有效期（小时）", "int"),
+    ("security.login_max_attempts", "10", "security", "登录窗口内最大尝试次数", "int"),
+    ("security.login_window_seconds", "60", "security", "登录限流窗口长度（秒）", "int"),
+)
 
 
 def ensure_venv():
@@ -49,7 +95,14 @@ def ensure_venv():
 def install_dependencies():
     """按 requirements.txt 精确版本安装依赖。"""
     return subprocess.run(
-        [sys.executable, "-m", "pip", "install", "-r", str(BASE_DIR / "requirements.txt")],
+        [
+            sys.executable,
+            "-m",
+            "pip",
+            "install",
+            "-r",
+            str(BASE_DIR / "requirements.txt"),
+        ],
         check=False,
     )
 
@@ -57,9 +110,7 @@ def install_dependencies():
 def _assert_demo_database(database):
     """安全护栏：只允许对演示库执行删表重建，避免误删生产数据。"""
     if "demo" not in database.lower() and "test" not in database.lower():
-        raise RuntimeError(
-            f"拒绝初始化：数据库 '{database}' 不是演示库（名称需含 demo 或 test）"
-        )
+        raise RuntimeError(f"拒绝初始化：数据库 '{database}' 不是演示库（名称需含 demo 或 test）")
     if not database.replace("_", "").isalnum():
         raise RuntimeError(f"拒绝初始化：数据库名 '{database}' 含非法字符")
 
@@ -139,43 +190,107 @@ def seed_initial_data():
     for username, role, password in SEED_ACCOUNTS:
         if user_model.get_user_by_username(username):
             continue
-        user_model.insert_user({
-            "username": username,
-            "password_hash": hash_password(password),
-            "role": role,
-            "status": STATUS_USER_ENABLED,
-        })
+        user_model.insert_user(
+            {
+                "username": username,
+                "password_hash": hash_password(password),
+                "role": role,
+                "status": STATUS_USER_ENABLED,
+            }
+        )
 
     # 2. 冷库档案（仓储段阈值来源）
     cold_t_upper, cold_t_lower = thresholds["cold_temp"]
     cold_h_upper, cold_h_lower = thresholds["cold_humidity"]
     if not archive_model.get_cold_storage_by_code(COLD_STORAGE_CODE):
-        archive_model.insert_cold_storage({
-            "code": COLD_STORAGE_CODE,
-            "name": "演示冷库",
-            "category": "生鲜",
-            "alarm_upper": cold_t_upper,
-            "hysteresis_lower": cold_t_lower,
-            "humidity_upper": cold_h_upper,
-            "humidity_lower": cold_h_lower,
-            "remark": "init_env 预置，阈值取自 config 默认值",
-        })
+        archive_model.insert_cold_storage(
+            {
+                "code": COLD_STORAGE_CODE,
+                "name": "演示冷库",
+                "category": "生鲜",
+                "alarm_upper": cold_t_upper,
+                "hysteresis_lower": cold_t_lower,
+                "humidity_upper": cold_h_upper,
+                "humidity_lower": cold_h_lower,
+                "remark": "init_env 预置，阈值取自 config 默认值",
+            }
+        )
 
     # 3. 冷链车辆档案（转运段阈值来源）
     vehicle_t_upper, vehicle_t_lower = thresholds["vehicle_temp"]
     vehicle_h_upper, vehicle_h_lower = thresholds["vehicle_humidity"]
     if not archive_model.get_vehicle_by_plate(VEHICLE_PLATE_NO):
-        archive_model.insert_vehicle({
-            "plate_no": VEHICLE_PLATE_NO,
-            "carrier": "演示承运商",
-            "vehicle_type": "冷藏车",
-            "alarm_upper": vehicle_t_upper,
-            "hysteresis_lower": vehicle_t_lower,
-            "humidity_upper": vehicle_h_upper,
-            "humidity_lower": vehicle_h_lower,
-            "remark": "init_env 预置，阈值取自 config 默认值",
-        })
+        archive_model.insert_vehicle(
+            {
+                "plate_no": VEHICLE_PLATE_NO,
+                "carrier": "演示承运商",
+                "vehicle_type": "冷藏车",
+                "alarm_upper": vehicle_t_upper,
+                "hysteresis_lower": vehicle_t_lower,
+                "humidity_upper": vehicle_h_upper,
+                "humidity_lower": vehicle_h_lower,
+                "remark": "init_env 预置，阈值取自 config 默认值",
+            }
+        )
+
+    # 4. 设备台账：预置两台温湿度采集设备，重复执行按编号判重
+    for code, name, device_type, location in _SEED_EQUIPMENT:
+        if not equipment_model.get_equipment_by_code(code):
+            equipment_model.insert_equipment(
+                {
+                    "code": code,
+                    "name": name,
+                    "device_type": device_type,
+                    "location": location,
+                    "zone": "冷库A区",
+                    "supplier": "演示设备供应商",
+                    "calibrate_cycle_days": 365,
+                    "remark": "init_env 预置设备",
+                    "created_by": "admin",
+                }
+            )
     return thresholds
+
+
+def seed_dictionary_config():
+    """预置数据字典与系统参数（FR-18），重复执行按唯一键判重。
+
+    独立函数：在 seed_initial_data 之后由 main 调用，避免影响原有账号/档案预置测试。
+    """
+    for dict_type, code, label, description, sort_order in _SEED_DATA_DICTS:
+        if dict_model.get_by_type_code(dict_type, code):
+            continue
+        dict_model.insert_dict(
+            {
+                "dict_type": dict_type,
+                "code": code,
+                "label": label,
+                "description": description,
+                "sort_order": sort_order,
+                "enabled": 1,
+                "created_by": "admin",
+            }
+        )
+    for (
+        config_key,
+        config_value,
+        config_group,
+        description,
+        value_type,
+    ) in _SEED_CONFIGS:
+        if config_model.get_by_key(config_key):
+            continue
+        config_model.insert_config(
+            {
+                "config_key": config_key,
+                "config_value": config_value,
+                "config_group": config_group,
+                "description": description,
+                "value_type": value_type,
+                "enabled": 1,
+                "updated_by": "admin",
+            }
+        )
 
 
 def main():
@@ -187,6 +302,11 @@ def main():
         install_dependencies()
         database = init_database()
         seed_initial_data()
+        # 字典与配置为辅助展示数据，预置失败不阻断核心初始化
+        try:
+            seed_dictionary_config()
+        except (RuntimeError, MySQLError) as exc:
+            print(f"[提示] 字典/配置预置跳过：{exc}")
     except ThresholdConfigError as exc:
         print(f"[启动失败] {exc.code} {exc.message}")
         return exc.to_response()
@@ -196,7 +316,7 @@ def main():
 
     print(
         f"初始化完成：数据库 '{database}' 已建表，"
-        f"已预置 {len(SEED_ACCOUNTS)} 个账号（管理员/操作员），"
+        f"已预置 {len(SEED_ACCOUNTS)} 个账号（管理员/操作员/质检员），"
         "冷库与车辆默认阈值已写入档案。"
     )
     return {"code": 0, "message": "初始化完成", "data": {"database": database}}

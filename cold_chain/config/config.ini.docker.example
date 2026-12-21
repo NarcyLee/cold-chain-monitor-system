@@ -1,0 +1,58 @@
+; Docker 部署专用配置模板（路线 B-4）
+; 构建时由 Dockerfile 复制为 config.ini；敏感项通过 compose 环境变量覆盖：
+;   PASSWORD     -> database.password（compose 注入 DB 密码）
+;   TOKEN_SECRET -> security.token_secret（compose 注入签名密钥）
+;   FLASK_HOST   -> server.host（compose 设为 0.0.0.0）
+;   FLASK_PORT   -> server.port（compose 设为 5000）
+; 数据库 host 用 compose 服务名 "mysql"，容器网络内可直接解析。
+[database]
+host = mysql
+port = 3306
+user = cold_chain
+password = CHANGE_ME_VIA_PASSWORD_ENV
+database = cold_chain_demo
+charset = utf8mb4
+
+[threshold]
+cold_temp_upper = 8.00
+cold_temp_lower = 6.00
+cold_humidity_upper = 85.00
+cold_humidity_lower = 80.00
+vehicle_temp_upper = 10.00
+vehicle_temp_lower = 7.00
+vehicle_humidity_upper = 85.00
+vehicle_humidity_lower = 80.00
+
+[simulator]
+seed = 20261201
+interval_seconds = 5
+
+[dashboard]
+series_limit = 20
+refresh_seconds = 3
+
+[security]
+token_expire_hours = 2
+token_secret = CHANGE_ME_VIA_TOKEN_SECRET_ENV
+login_max_attempts = 10
+login_window_seconds = 60
+
+[gateway]
+enabled = true
+request_id_header = X-Request-ID
+rate_limit_enabled = false
+rate_limit_max = 300
+rate_limit_window_seconds = 60
+max_content_length = 2097152
+security_headers_enabled = true
+access_log_enabled = false
+access_log_target = file
+ip_blacklist =
+
+[logging]
+business_log_target = mysql
+system_log_file = ./logs/system.log
+
+[server]
+host = 0.0.0.0
+port = 5000

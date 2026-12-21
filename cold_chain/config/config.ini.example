@@ -28,6 +28,29 @@ refresh_seconds = 3
 [security]
 token_expire_hours = 2
 token_secret = <TOKEN_SECRET>
+; 登录限流：窗口内允许的最大尝试次数与窗口长度（秒）
+login_max_attempts = 10
+login_window_seconds = 60
+
+[gateway]
+; API 网关前置拦截层（FR-19）：默认透明，不干扰现有业务与测试
+; 网关总开关
+enabled = true
+; 请求追踪 ID 请求头名称
+request_id_header = X-Request-ID
+; 全局限流（默认关闭，单实例演示无需开启）
+rate_limit_enabled = false
+rate_limit_max = 300
+rate_limit_window_seconds = 60
+; 请求体上限（字节，默认 2MB）
+max_content_length = 2097152
+; 安全响应头
+security_headers_enabled = true
+; 访问日志（默认关闭）：target=file/database/both
+access_log_enabled = false
+access_log_target = file
+; IP 黑名单（逗号分隔，默认空）
+ip_blacklist =
 
 [logging]
 business_log_target = mysql
@@ -36,3 +59,9 @@ system_log_file = ./logs/system.log
 [server]
 host = 127.0.0.1
 port = 5000
+
+[upload]
+# 质检照片落盘目录（相对项目根）；单文件上限须小于网关 max_content_length(2MB)
+photo_dir = uploads/quality
+max_bytes = 1048576
+allowed_ext = jpg,jpeg,png,gif,webp

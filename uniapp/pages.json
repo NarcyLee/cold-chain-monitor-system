@@ -1,0 +1,51 @@
+{
+  "pages": [
+    {
+      "path": "pages/login/login",
+      "style": { "navigationBarTitleText": "登录" }
+    },
+    {
+      "path": "pages/batches/batches",
+      "style": { "navigationBarTitleText": "批次查询" }
+    },
+    {
+      "path": "pages/monitor/monitor",
+      "style": { "navigationBarTitleText": "温湿度曲线" }
+    },
+    {
+      "path": "pages/alarms/alarms",
+      "style": { "navigationBarTitleText": "告警查看" }
+    },
+    {
+      "path": "pages/quality/quality",
+      "style": { "navigationBarTitleText": "质检" }
+    },
+    {
+      "path": "pages/trace/trace",
+      "style": { "navigationBarTitleText": "溯源查询" }
+    },
+    {
+      "path": "pages/threshold/threshold",
+      "style": { "navigationBarTitleText": "批次阈值" }
+    }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "white",
+    "navigationBarTitleText": "冷链溯源质检员端",
+    "navigationBarBackgroundColor": "#12263f",
+    "backgroundColor": "#f5f7fa"
+  },
+  "tabBar": {
+    "color": "#8a94a6",
+    "selectedColor": "#1f6feb",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "black",
+    "list": [
+      { "pagePath": "pages/batches/batches", "text": "批次" },
+      { "pagePath": "pages/alarms/alarms", "text": "告警" },
+      { "pagePath": "pages/quality/quality", "text": "质检" },
+      { "pagePath": "pages/trace/trace", "text": "溯源" },
+      { "pagePath": "pages/threshold/threshold", "text": "阈值" }
+    ]
+  }
+}

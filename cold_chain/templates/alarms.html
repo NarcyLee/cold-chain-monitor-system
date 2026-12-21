@@ -1,0 +1,61 @@
+{% extends "layout.html" %}
+{% block title %}告警管理 - 冷链溯源监测系统{% endblock %}
+{% block page_name %}告警管理{% endblock %}
+{% block content %}
+<div class="card mb-3">
+  <div class="card-body">
+    <form class="row g-2 align-items-end" id="filter-form">
+      <div class="col-auto">
+        <label class="form-label" for="filter-status">状态</label>
+        <select class="form-select form-select-sm" id="filter-status">
+          <option value="">全部</option>
+          <option value="pending">未处理</option>
+          <option value="confirmed">已确认</option>
+        </select>
+      </div>
+      <div class="col-auto">
+        <label class="form-label" for="filter-type">告警类型</label>
+        <select class="form-select form-select-sm" id="filter-type">
+          <option value="">全部</option>
+          <option value="temp">温度</option>
+          <option value="humidity">湿度</option>
+        </select>
+      </div>
+      <div class="col-auto">
+        <label class="form-label" for="filter-batch">批次编号</label>
+        <input class="form-control form-control-sm" id="filter-batch">
+      </div>
+      <div class="col-auto">
+        <button class="btn btn-sm btn-primary" type="submit">查询</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-body">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-2" data-table-enhance>
+        <thead>
+          <tr>
+            <th scope="col">批次编号</th>
+            <th scope="col">类型</th>
+            <th scope="col">触发值</th>
+            <th scope="col">阈值</th>
+            <th scope="col">状态</th>
+            <th scope="col">触发时间</th>
+            <th scope="col">确认人</th>
+            <th scope="col" class="text-end">操作</th>
+          </tr>
+        </thead>
+        <tbody id="alarm-body"></tbody>
+      </table>
+    </div>
+    <div class="d-flex justify-content-end" id="pagination"></div>
+  </div>
+</div>
+{% endblock %}
+{% block page_scripts %}
+<script src="{{ url_for('static', filename='js/table-enhance.js') }}"></script>
+<script src="{{ url_for('static', filename='js/pages/alarms.js') }}"></script>
+{% endblock %}
