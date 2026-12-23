@@ -78,7 +78,7 @@
             })
             .join("");
         }
-        App.pagination("gw-pagination", data.total || 0, page, pageSize, function (p) {
+        App.pagination(document.getElementById("gw-pagination"), data.total || 0, page, pageSize, function (p) {
           page = p;
           load_logs();
         });

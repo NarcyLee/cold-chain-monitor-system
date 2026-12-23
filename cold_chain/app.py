@@ -7,6 +7,7 @@ from werkzeug.exceptions import HTTPException
 
 from common.exception import BusinessError
 from common.resp import fail
+from common.tenant import reset_current_enterprise_id
 from config.config import get_server_config, load_config, validate_config
 from gateway.gateway_bp import gateway_bp
 from gateway.middleware import init_gateway
@@ -20,12 +21,14 @@ from route import (
     batch_bp,
     config_bp,
     dict_bp,
+    enterprise_bp,
     equipment_bp,
     log_bp,
     maintenance_bp,
     monitor_bp,
     notification_bp,
     page_bp,
+    profile_bp,
     quality_bp,
     quality_photo_bp,
     report_bp,
@@ -41,6 +44,11 @@ def create_app():
     validate_config()
 
     app = Flask(__name__)
+
+    # 多租户上下文随请求重置，避免线程复用导致租户串扰
+    @app.before_request
+    def _reset_tenant_context():
+        reset_current_enterprise_id()
 
     # 结构化日志：非侵入替换根 logger handler（JSON 分级落盘 + 绑定请求 ID），
     # 组件内部 fail-open，初始化失败仅降级标准输出、不阻断服务。
@@ -67,6 +75,10 @@ def create_app():
     app.register_blueprint(notification_bp.notification_bp)
     app.register_blueprint(threshold_bp.threshold_bp)
     app.register_blueprint(equipment_bp.equipment_bp)
+    # 企业多租户 + 邀请码 + 个人中心（FR-23，新增模块，不改动原有业务规则）
+    app.register_blueprint(enterprise_bp.enterprise_bp)
+    app.register_blueprint(profile_bp.profile_bp)
+    app.register_blueprint(profile_bp.avatar_static_bp)
     # 设备维保工单（FR-22，接口 73～77，不改动原有接口与业务规则）
     app.register_blueprint(maintenance_bp.maintenance_bp)
     # 统计报表中心（新增只读模块，不改动原有 50 接口）

@@ -1,0 +1,2 @@
+# 桌面端打包依赖（与 cold_chain/requirements.txt 独立，仅构建 exe 时需要）
+pyinstaller==6.16.0

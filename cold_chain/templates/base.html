@@ -3,8 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}冷链两段溯源监测系统{% endblock %}</title>
+  <title>{% block title %}ColdTrace 冷链两段溯源监测系统{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/css/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/coldtrace-theme/css/font-awesome.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/coldtrace-theme/css/coldtrace-theme.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
 </head>
 <body class="{% block body_class %}{% endblock %}">

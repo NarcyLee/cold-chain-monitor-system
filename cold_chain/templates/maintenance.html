@@ -1,7 +1,8 @@
 {% extends "layout.html" %}
-{% block title %}维保工单 - 冷链溯源监测系统{% endblock %}
+{% block title %}维保工单 - ColdTrace{% endblock %}
 {% block page_name %}维保工单{% endblock %}
 {% block content %}
+<div class="ct-page">
 <div class="alert alert-info py-2">
   维保工单独立记录设备每次维保的完整明细，与设备台账中的「维保记录摘要」区分保存；工单完成（状态为已完成）时自动回写设备的上次校准时间与校准周期，并清除校准逾期标记。
 </div>
@@ -87,6 +88,7 @@
       <button class="btn btn-primary" type="button" id="m-submit">保存</button>
     </div>
   </div></div>
+</div>
 </div>
 {% endblock %}
 {% block page_scripts %}

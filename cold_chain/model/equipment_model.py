@@ -5,6 +5,7 @@
 关联通过 t_equipment.current_batch_no 冗余字段表达，溯源按 batch_no 反查。
 """
 
+from common.tenant import get_current_enterprise_id, tenant_clause, tenant_insert
 from model.db import execute_query, execute_update
 
 # 列表展示字段：不含维保记录等大文本，避免列表接口返回冗余内容
@@ -20,7 +21,10 @@ def _build_where(filters):
     clauses = []
     params = []
     if not filters:
-        return "", params
+        enterprise_id = get_current_enterprise_id()
+        if enterprise_id is None:
+            return "", params
+        return " WHERE enterprise_id = %s", [enterprise_id]
     if filters.get("code"):
         clauses.append("code LIKE %s")
         params.append("%" + str(filters["code"]) + "%")
@@ -36,12 +40,20 @@ def _build_where(filters):
     if filters.get("batch_no"):
         clauses.append("current_batch_no = %s")
         params.append(filters["batch_no"])
+    enterprise_id = get_current_enterprise_id()
+    if enterprise_id is not None:
+        clauses.append("enterprise_id = %s")
+        params.append(enterprise_id)
     return (" WHERE " + " AND ".join(clauses)) if clauses else "", params
 
 
 def get_equipment_by_id(equipment_id):
     """按主键查询设备。"""
-    rows = execute_query("SELECT * FROM t_equipment WHERE id = %s", (equipment_id,))
+    clause, extra = tenant_clause()
+    rows = execute_query(
+        "SELECT * FROM t_equipment WHERE id = %s" + clause,
+        tuple([equipment_id] + extra),
+    )
     return rows[0] if rows else None
 
 
@@ -76,12 +88,16 @@ def list_equipment_total(filters):
 
 def insert_equipment(data):
     """新增设备档案，返回受影响行数。"""
+    col_sql, ph_sql, extra = tenant_insert()
     return execute_update(
         "INSERT INTO t_equipment "
         "(code, name, device_type, location, zone, supplier, "
         "calibrate_cycle_days, last_calibrated_at, maintenance_record, "
-        "current_batch_no, status, remark, created_by) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+        "current_batch_no, status, remark, created_by"
+        + col_sql
+        + ") VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s"
+        + ph_sql
+        + ")",
         (
             data["code"],
             data["name"],
@@ -96,7 +112,8 @@ def insert_equipment(data):
             data["status"],
             data.get("remark"),
             data.get("created_by"),
-        ),
+        )
+        + tuple(extra),
     )
 
 
@@ -123,8 +140,10 @@ def update_equipment(equipment_id, fields):
         return 0
     set_sql = ", ".join("%s = %%s" % key for key in items)
     params = list(items.values()) + [equipment_id]
+    clause, extra = tenant_clause()
+    params.extend(extra)
     return execute_update(
-        "UPDATE t_equipment SET " + set_sql + " WHERE id = %s", tuple(params)
+        "UPDATE t_equipment SET " + set_sql + " WHERE id = %s" + clause, tuple(params)
     )
 
 
@@ -134,24 +153,29 @@ def list_due_for_calibration(days_ahead):
     到期计算：last_calibrated_at + calibrate_cycle_days <= NOW() + days_ahead。
     从未校准的设备（last_calibrated_at 为空）不纳入，交由 service 层单独提示。
     """
+    clause, extra = tenant_clause()
     return execute_query(
         "SELECT id, code, name, last_calibrated_at, calibrate_cycle_days, "
         "DATE_ADD(last_calibrated_at, INTERVAL calibrate_cycle_days DAY) AS due_at "
         "FROM t_equipment "
         "WHERE status = 'active' AND last_calibrated_at IS NOT NULL "
         "AND DATE_ADD(last_calibrated_at, INTERVAL calibrate_cycle_days DAY) "
-        "<= DATE_ADD(NOW(), INTERVAL %s DAY) "
+        "<= DATE_ADD(NOW(), INTERVAL %s DAY)" + clause + " "
         "ORDER BY due_at",
-        (days_ahead,),
+        tuple([days_ahead] + extra),
     )
 
 
 def list_by_batch(batch_no):
     """按绑定批次反查设备，供溯源展示该批次由哪些设备采集。"""
+    clause, extra = tenant_clause()
     return execute_query(
-        "SELECT " + _LIST_COLUMNS + " FROM t_equipment "
-        "WHERE current_batch_no = %s ORDER BY id",
-        (batch_no,),
+        "SELECT "
+        + _LIST_COLUMNS
+        + " FROM t_equipment WHERE current_batch_no = %s"
+        + clause
+        + " ORDER BY id",
+        tuple([batch_no] + extra),
     )
 
 
@@ -162,10 +186,15 @@ def collection_quality(device_type=None):
     未绑定批次的设备样本数计 0，便于前端展示"无采集数据"。
     """
     params = []
-    where = ""
+    clauses = []
     if device_type:
-        where = " WHERE e.device_type = %s"
+        clauses.append("e.device_type = %s")
         params.append(device_type)
+    enterprise_id = get_current_enterprise_id()
+    if enterprise_id is not None:
+        clauses.append("e.enterprise_id = %s")
+        params.append(enterprise_id)
+    where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
     return execute_query(
         "SELECT e.id, e.code, e.name, e.device_type, e.status, "
         "COUNT(d.id) AS sample_count, "

@@ -1,0 +1,84 @@
+{% extends "layout.html" %}
+{% block title %}邀请码与成员管理 - ColdTrace{% endblock %}
+{% block page_name %}邀请码与成员管理{% endblock %}
+{% block content %}
+<div class="ct-page">
+<div class="alert alert-info py-2">
+  企业超级管理员为本企业生成一次性邀请码（目标角色限仓库操作员 / 质检员），员工在员工注册页凭邀请码注册后自动归属本企业；本页仅展示和管理本企业成员与邀请码。
+</div>
+
+<div class="card mb-3">
+  <div class="card-body">
+    <h6 class="mb-2">企业信息</h6>
+    <div class="row g-2 small" id="enterprise-info">
+      <div class="col-md-4">企业名称：<span id="ent-name">-</span></div>
+      <div class="col-md-4">联系人：<span id="ent-contact">-</span></div>
+      <div class="col-md-4">联系电话：<span id="ent-phone">-</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body">
+    <h6 class="mb-3">生成邀请码</h6>
+    <form class="row g-2 align-items-end" id="invite-form">
+      <div class="col-auto">
+        <label class="form-label" for="invite-role">目标角色</label>
+        <select class="form-select form-select-sm" id="invite-role">
+          <option value="operator">仓库操作员</option>
+          <option value="inspector">质检员</option>
+        </select>
+      </div>
+      <div class="col-auto">
+        <label class="form-label" for="invite-hours">有效期（小时）</label>
+        <input class="form-control form-control-sm" id="invite-hours" type="number"
+               min="1" max="720" value="24">
+      </div>
+      <div class="col-auto">
+        <button class="btn btn-sm btn-primary" type="submit">生成邀请码</button>
+      </div>
+    </form>
+    <div class="alert alert-success d-none mt-3 py-2" id="invite-result" role="status"></div>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body">
+    <h6 class="mb-2">邀请码列表</h6>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead><tr>
+          <th>邀请码</th><th>目标角色</th><th>过期时间</th><th>状态</th>
+          <th>使用人</th><th>生成人</th><th>创建时间</th>
+        </tr></thead>
+        <tbody id="invite-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-body">
+    <div class="d-flex align-items-center justify-content-between mb-2">
+      <h6 class="mb-0">本企业成员</h6>
+      <form class="d-flex gap-2" id="member-search-form">
+        <input class="form-control form-control-sm" id="member-keyword" placeholder="账号模糊搜索">
+        <button class="btn btn-sm btn-outline-primary" type="submit">搜索</button>
+      </form>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-2">
+        <thead><tr>
+          <th>账号</th><th>角色</th><th>状态</th><th>创建时间</th><th class="text-end">操作</th>
+        </tr></thead>
+        <tbody id="member-body"></tbody>
+      </table>
+    </div>
+    <div class="d-flex justify-content-end" id="member-pagination"></div>
+  </div>
+</div>
+</div>
+{% endblock %}
+{% block page_scripts %}
+<script src="{{ url_for('static', filename='js/pages/invites.js') }}"></script>
+{% endblock %}

@@ -3,6 +3,21 @@ export default {
   onLaunch() {
     // 启动不做强制跳转，登录态由请求层 1002 统一处理，避免与登录页循环跳转
   },
+  onShow() {
+    // 页面已显示：清除 index.html 中“白屏看门狗”错误提示，方便真机调试定位
+    if (typeof window !== "undefined" && typeof window.__CT_BOOT_OK__ === "function") {
+      try {
+        window.__CT_BOOT_OK__();
+      } catch (e) {
+        /* ignore */
+      }
+      try {
+        console.log("[ColdTrace] app onShow, page rendered");
+      } catch (e) {
+        /* ignore */
+      }
+    }
+  },
 };
 </script>
 

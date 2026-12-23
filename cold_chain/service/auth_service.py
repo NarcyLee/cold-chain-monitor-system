@@ -2,7 +2,7 @@
 
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from common.constants import STATUS_USER_ENABLED
+from common.constants import ROLE_ADMIN, ROLE_ENTERPRISE_ADMIN, STATUS_USER_ENABLED
 from common.exception import (
     AccountDisabledError,
     AccountOrPasswordError,
@@ -11,6 +11,7 @@ from common.exception import (
 )
 from common.jwt_util import generate_token, revoke_token
 from common.jwt_util import verify_token as _verify_token
+from common.tenant import reset_current_enterprise_id, set_current_enterprise_id
 from dto.auth_dto import LoginDTO
 from model import user_model
 from service.log_service import write_log
@@ -28,6 +29,7 @@ def verify_password(password, password_hash):
 
 def login(username, password, ip):
     """登录校验：账号不存在与密码错误统一返回 2001，避免账号枚举。"""
+    reset_current_enterprise_id()
     # 入参校验前置到 DTO：账号格式非法、密码为空统一抛 1001
     dto = LoginDTO.from_dict({"username": username, "password": password})
 
@@ -62,6 +64,8 @@ def check_permission(token, allow_roles):
     管理员不自动放行：批次流转、质检提交等接口管理员只读，是否允许
     由各接口显式声明的 allow_roles 决定，避免越权。
     """
+    # 每次权限校验先清空租户上下文，防止上一请求的上下文串扰
+    reset_current_enterprise_id()
     payload = _verify_token(token)
     if not payload:
         raise UnauthorizedError()
@@ -73,9 +77,16 @@ def check_permission(token, allow_roles):
 
     if isinstance(allow_roles, str):
         allow_roles = [allow_roles]
-    if payload.get("role") not in allow_roles:
+    role = payload.get("role")
+    # 企业超级管理员在本企业范围内拥有管理员级业务权限（租户过滤由上下文自动生效）
+    role_allowed = role in allow_roles or (
+        role == ROLE_ENTERPRISE_ADMIN and ROLE_ADMIN in allow_roles
+    )
+    if not role_allowed:
         write_log(
             payload.get("username"), "forbidden_access", ",".join(allow_roles), ""
         )
         raise ForbiddenError()
+    # 认证通过后设置当前租户上下文：企业用户按企业过滤，老账号为空保持全量兼容
+    set_current_enterprise_id(user.get("enterprise_id"))
     return payload

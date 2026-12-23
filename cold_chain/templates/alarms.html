@@ -1,7 +1,8 @@
 {% extends "layout.html" %}
-{% block title %}告警管理 - 冷链溯源监测系统{% endblock %}
+{% block title %}告警管理 - ColdTrace{% endblock %}
 {% block page_name %}告警管理{% endblock %}
 {% block content %}
+<div class="ct-page">
 <div class="card mb-3">
   <div class="card-body">
     <form class="row g-2 align-items-end" id="filter-form">
@@ -53,6 +54,7 @@
     </div>
     <div class="d-flex justify-content-end" id="pagination"></div>
   </div>
+</div>
 </div>
 {% endblock %}
 {% block page_scripts %}

@@ -1,0 +1,21 @@
+{
+  "name": "coldtrace-uniapp-h5",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ColdTrace 质检员端 UniApp 源码 H5 编译工程（由 uniapp/ 同步生成 src/）",
+  "scripts": {
+    "build:h5": "uni build -p h5"
+  },
+  "dependencies": {
+    "@dcloudio/uni-app": "3.0.0-5030920261208003",
+    "@dcloudio/uni-components": "3.0.0-5030920261208003",
+    "@dcloudio/uni-h5": "3.0.0-5030920261208003",
+    "vue": "3.4.21",
+    "vue-i18n": "9.14.5"
+  },
+  "devDependencies": {
+    "@dcloudio/uni-cli-shared": "3.0.0-5030920261208003",
+    "@dcloudio/vite-plugin-uni": "3.0.0-5030920261208003",
+    "vite": "5.2.8"
+  }
+}

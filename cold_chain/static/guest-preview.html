@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ColdTrace · 游客预览</title>
+  <style>
+    :root {
+      --ct-primary: #1f6fb2;
+      --ct-primary-dark: #16568c;
+      --ct-bg: #f3f7fb;
+      --ct-text: #243142;
+      --ct-muted: #6b7a90;
+      --ct-border: #dfe8f2;
+      --ct-shadow: 0 8px 24px rgba(22, 86, 140, 0.08);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", Arial, sans-serif;
+      font-size: 14px;
+      color: var(--ct-text);
+      background: var(--ct-bg);
+      line-height: 1.65;
+    }
+    a { color: var(--ct-primary); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding: 14px 28px;
+      background: #ffffff;
+      box-shadow: 0 2px 10px rgba(22, 86, 140, 0.08);
+    }
+    .brand { display: flex; align-items: baseline; gap: 10px; }
+    .brand-name { font-size: 22px; font-weight: 700; color: var(--ct-primary-dark); letter-spacing: 1px; }
+    .brand-sub { font-size: 12px; color: var(--ct-muted); }
+    .top-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      color: #8a5300;
+      background: #fff4e0;
+      border: 1px solid #f0d7a8;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 7px 16px;
+      border-radius: 6px;
+      border: 1px solid var(--ct-primary);
+      background: var(--ct-primary);
+      color: #ffffff;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+    .btn:hover { background: var(--ct-primary-dark); text-decoration: none; }
+    .btn.ghost { background: #ffffff; color: var(--ct-primary-dark); }
+    .btn.ghost:hover { background: #eaf3fb; }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 22px 20px 36px; }
+    .notice {
+      display: flex;
+      gap: 10px;
+      padding: 12px 16px;
+      margin-bottom: 20px;
+      font-size: 13px;
+      color: #16568c;
+      background: #eaf3fb;
+      border: 1px solid #cfe2f4;
+      border-radius: 8px;
+    }
+    .hero {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      flex-wrap: wrap;
+      padding: 24px 28px;
+      margin-bottom: 20px;
+      color: #ffffff;
+      border-radius: 12px;
+      background: linear-gradient(120deg, #16568c 0%, #1f6fb2 55%, #3d8fd1 100%);
+      box-shadow: var(--ct-shadow);
+    }
+    .hero h1 { margin: 0 0 8px; font-size: 24px; font-weight: 700; letter-spacing: 1px; }
+    .hero p { margin: 0; font-size: 13px; color: rgba(255, 255, 255, 0.88); max-width: 720px; }
+    .hero-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .hero .btn { border-color: rgba(255, 255, 255, 0.75); background: rgba(255, 255, 255, 0.16); color: #ffffff; }
+    .hero .btn:hover { background: rgba(255, 255, 255, 0.28); }
+    .hero .btn.light { background: #ffffff; color: var(--ct-primary-dark); border-color: #ffffff; }
+    .hero .btn.light:hover { background: #eef6ff; }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .kpi, .panel {
+      background: #ffffff;
+      border: 1px solid var(--ct-border);
+      border-radius: 10px;
+      box-shadow: var(--ct-shadow);
+    }
+    .kpi { padding: 16px 18px; }
+    .kpi-label { font-size: 12px; color: var(--ct-muted); }
+    .kpi-value { margin: 4px 0 2px; font-size: 28px; font-weight: 700; color: var(--ct-primary-dark); line-height: 1.2; }
+    .kpi-note { font-size: 12px; color: var(--ct-muted); }
+    .kpi-note.warn { color: #b35c00; }
+    .kpi-note.ok { color: #1f7a3f; }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .panel { padding: 18px 20px; }
+    .panel h3 { margin: 0 0 14px; font-size: 15px; font-weight: 600; color: #22374d; }
+    .chart { height: 280px; width: 100%; }
+    .bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; font-size: 13px; }
+    .bar-name { width: 72px; color: var(--ct-muted); }
+    .bar-track { flex: 1; height: 10px; background: #edf2f8; border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; }
+    .bar-fill.new { background: #3d8fd1; }
+    .bar-fill.storage { background: #1f7a3f; }
+    .bar-fill.transit { background: #e8a33d; }
+    .bar-count { width: 46px; text-align: right; color: #33475e; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 9px 8px; text-align: left; border-bottom: 1px solid #edf2f8; vertical-align: top; }
+    th { color: var(--ct-muted); font-weight: 500; background: #f8fbfe; }
+    tr:last-child td { border-bottom: 0; }
+    .tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .tag.pending { color: #a52828; background: #fdeeee; }
+    .tag.confirmed { color: #1f7a3f; background: #eaf7ee; }
+    .tag.info { color: #16568c; background: #eaf3fb; }
+    .timeline { margin: 0; padding: 0 0 0 18px; list-style: none; position: relative; }
+    .timeline::before {
+      content: "";
+      position: absolute;
+      left: 4px;
+      top: 8px;
+      bottom: 8px;
+      width: 2px;
+      background: #d6e5f3;
+    }
+    .timeline li { position: relative; padding: 0 0 16px 14px; font-size: 13px; }
+    .timeline li:last-child { padding-bottom: 0; }
+    .timeline li::before {
+      content: "";
+      position: absolute;
+      left: -19px;
+      top: 6px;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--ct-primary);
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 0 1px #bcd4e8;
+    }
+    .timeline strong { display: block; margin-bottom: 2px; }
+    .timeline span { color: var(--ct-muted); }
+    .features {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 4px;
+    }
+    .feature {
+      padding: 12px 14px;
+      border: 1px solid #e6eef6;
+      border-radius: 8px;
+      background: #fbfdff;
+    }
+    .feature-title { margin-bottom: 4px; font-size: 13px; font-weight: 600; color: #1d3a55; }
+    .feature-desc { font-size: 12px; color: var(--ct-muted); }
+    .permission-table { margin-top: 4px; }
+    .footer {
+      margin-top: 24px;
+      padding-top: 14px;
+      border-top: 1px solid #dce7f1;
+      font-size: 12px;
+      color: var(--ct-muted);
+      text-align: center;
+    }
+    @media (max-width: 900px) {
+      .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-2 { grid-template-columns: 1fr; }
+      .features { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 560px) {
+      .topbar { padding: 12px 16px; }
+      .wrap { padding: 16px 12px 28px; }
+      .hero { padding: 20px 18px; }
+      .kpis { grid-template-columns: 1fr; }
+      .features { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-name">ColdTrace</span>
+      <span class="brand-sub">冷链两段溯源监测系统 · Web 管理端</span>
+      <span class="pill">游客预览</span>
+    </div>
+    <div class="top-actions">
+      <a class="btn ghost" href="/enterprise-register">企业注册</a>
+      <a class="btn" href="/login">返回登录</a>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="notice">
+      <span>当前为游客预览模式：以下为内置示例数据，不调用后端接口、不读取也不写入数据库；正式业务请在登录后使用完整权限与真实数据。</span>
+    </div>
+
+    <section class="hero">
+      <div>
+        <h1>生鲜冷链，全程可追溯</h1>
+        <p>以生鲜批次为主线，贯通仓储段与转运段的流转记录、温湿度时序、滞环告警、质检结果与设备台账；支持企业多租户、角色权限隔离与全链路溯源。</p>
+      </div>
+      <div class="hero-actions">
+        <a class="btn light" href="/login">登录系统</a>
+        <a class="btn" href="/enterprise-register">企业注册</a>
+        <a class="btn" href="/employee-register">员工邀请码注册</a>
+      </div>
+    </section>
+
+    <section class="kpis" aria-label="运行概览示例">
+      <div class="kpi">
+        <div class="kpi-label">在库批次</div>
+        <div class="kpi-value">12</div>
+        <div class="kpi-note ok">较昨日 +2</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">转运中批次</div>
+        <div class="kpi-value">5</div>
+        <div class="kpi-note">覆盖 3 条路线</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">待处理告警</div>
+        <div class="kpi-value">3</div>
+        <div class="kpi-note warn">1 条温度偏高超阈值</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">今日质检</div>
+        <div class="kpi-value">8</div>
+        <div class="kpi-note ok">合格率 87.5%</div>
+      </div>
+    </section>
+
+    <section class="grid-2">
+      <div class="panel">
+        <h3>温湿度监测示例（近 24 小时）</h3>
+        <div class="chart" id="preview-chart" role="img" aria-label="温湿度变化示例折线图"></div>
+      </div>
+      <div class="panel">
+        <h3>批次状态分布（示例）</h3>
+        <div class="bar-row">
+          <span class="bar-name">新建</span>
+          <span class="bar-track"><span class="bar-fill new" style="width: 10%"></span></span>
+          <span class="bar-count">2</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-name">在库</span>
+          <span class="bar-track"><span class="bar-fill storage" style="width: 60%"></span></span>
+          <span class="bar-count">12</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-name">转运中</span>
+          <span class="bar-track"><span class="bar-fill transit" style="width: 25%"></span></span>
+          <span class="bar-count">5</span>
+        </div>
+        <p style="margin: 14px 0 0; font-size: 12px; color: var(--ct-muted);">
+          看板支持按批次状态筛选、时间线联动与分页查看，展示从新建、入库到出库转运的全生命周期事件。
+        </p>
+      </div>
+    </section>
+
+    <section class="grid-2">
+      <div class="panel">
+        <h3>最近告警（示例）</h3>
+        <table>
+          <thead>
+            <tr><th>时间</th><th>批次</th><th>类型</th><th>触发值 / 阈值</th><th>状态</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>12-23 10:42</td><td>B20260008</td><td>温度</td><td>8.6℃ / 8.0℃</td>
+              <td><span class="tag pending">未处理</span></td>
+            </tr>
+            <tr>
+              <td>12-23 09:15</td><td>B20260005</td><td>湿度</td><td>87.2% / 85.0%</td>
+              <td><span class="tag confirmed">已确认</span></td>
+            </tr>
+            <tr>
+              <td>12-22 21:08</td><td>B20260003</td><td>温度</td><td>10.4℃ / 10.0℃</td>
+              <td><span class="tag confirmed">已确认</span></td>
+            </tr>
+          </tbody>
+        </table>
+        <p style="margin: 12px 0 0; font-size: 12px; color: var(--ct-muted);">
+          告警采用温湿度独立双阈值滞环判定（触发 / 解除分离），支持按状态、批次筛选与原子确认。
+        </p>
+      </div>
+      <div class="panel">
+        <h3>全链路溯源（示例：B20260008）</h3>
+        <ul class="timeline">
+          <li><strong>批次新建</strong><span>草莓 · 品类模板阈值生效 · 操作员 operator01</span></li>
+          <li><strong>入库仓储段</strong><span>冷库 CS001 · 8.0℃ / 85.0% 阈值监测中</span></li>
+          <li><strong>温湿度与告警</strong><span>温度超上限触发告警，已联动站内通知</span></li>
+          <li><strong>质检记录</strong><span>质检员提交结论与备注，可上传现场照片</span></li>
+          <li><strong>出库转运</strong><span>绑定冷链车辆与运输路线，进入转运段监测</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="panel" style="margin-bottom: 20px;">
+      <h3>核心功能模块</h3>
+      <div class="features">
+        <div class="feature"><div class="feature-title">批次生命周期</div><div class="feature-desc">新建 / 入库 / 出库三态单向流转，出库绑定车辆与路线。</div></div>
+        <div class="feature"><div class="feature-title">温湿度监测</div><div class="feature-desc">实时看板与历史曲线，按批次、时间段查询。</div></div>
+        <div class="feature"><div class="feature-title">滞环告警</div><div class="feature-desc">温度湿度独立双阈值触发与解除，站内通知推送。</div></div>
+        <div class="feature"><div class="feature-title">质检管理</div><div class="feature-desc">质检结论与备注强制校验，质检照片与 PDF 报告。</div></div>
+        <div class="feature"><div class="feature-title">全链路溯源</div><div class="feature-desc">批次 / 流转 / 温湿度 / 告警 / 质检 / 设备一图串联。</div></div>
+        <div class="feature"><div class="feature-title">设备台账与维保</div><div class="feature-desc">校准到期提醒、维保工单流转、完成回写设备校准信息。</div></div>
+        <div class="feature"><div class="feature-title">统计与审计</div><div class="feature-desc">多维统计、趋势分析、操作日志异常行为检测。</div></div>
+        <div class="feature"><div class="feature-title">企业多租户</div><div class="feature-desc">企业注册、邀请码员工注册、企业成员与数据隔离。</div></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h3>角色与权限说明</h3>
+      <table class="permission-table">
+        <thead>
+          <tr><th>角色</th><th>典型权限</th><th>数据范围</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>系统管理员（老账号兼容）</td>
+            <td>账号、档案、设备/维保、阈值模板、审计分析、字典与参数、网关管理</td>
+            <td>历史兼容全量视图</td>
+          </tr>
+          <tr>
+            <td>企业超级管理员</td>
+            <td>生成一次性邀请码、管理本企业成员、维护本企业业务数据</td>
+            <td>仅本企业数据与成员</td>
+          </tr>
+          <tr>
+            <td>仓库操作员</td>
+            <td>批次新建/入库/出库、告警确认、报表与 PDF 导出</td>
+            <td>所属企业数据</td>
+          </tr>
+          <tr>
+            <td>质检员</td>
+            <td>质检提交与照片上传、批次/温湿度/告警/溯源只读查询</td>
+            <td>所属企业数据</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <p class="footer">ColdTrace 冷链两段溯源监测系统 · 游客预览页面为静态示例，不产生任何数据写入；请登录后体验完整功能。</p>
+  </main>
+
+  <script src="/static/vendor/js/echarts.min.js"></script>
+  <script>
+    (function () {
+      "use strict";
+      var box = document.getElementById("preview-chart");
+      if (!box || typeof window.echarts === "undefined") {
+        if (box) {
+          box.innerHTML =
+            '<div style="padding:48px 0;text-align:center;color:#6b7a90;font-size:13px;">示例图表组件未加载，不影响页面其他内容。</div>';
+        }
+        return;
+      }
+      var hours = ["00", "03", "06", "09", "12", "15", "18", "21", "24"];
+      var temp = [5.2, 5.0, 5.4, 5.8, 6.4, 6.1, 5.7, 5.5, 5.3];
+      var humidity = [79, 80, 81, 82, 84, 85, 83, 81, 80];
+      var chart = window.echarts.init(box);
+      chart.setOption({
+        tooltip: { trigger: "axis" },
+        legend: { top: 0, data: ["温度(℃)", "湿度(%)"] },
+        grid: { left: 42, right: 48, top: 36, bottom: 28 },
+        xAxis: { type: "category", boundaryGap: false, data: hours },
+        yAxis: [
+          { type: "value", name: "℃", min: 2, max: 9 },
+          { type: "value", name: "%", min: 70, max: 92 }
+        ],
+        series: [
+          {
+            name: "温度(℃)",
+            type: "line",
+            smooth: true,
+            symbolSize: 6,
+            data: temp,
+            lineStyle: { width: 2, color: "#1f6fb2" },
+            itemStyle: { color: "#1f6fb2" },
+            markLine: {
+              silent: true,
+              symbol: "none",
+              lineStyle: { color: "#d9534f", type: "dashed" },
+              data: [{ yAxis: 8, label: { formatter: "温度上限 8℃" } }]
+            }
+          },
+          {
+            name: "湿度(%)",
+            type: "line",
+            smooth: true,
+            yAxisIndex: 1,
+            symbolSize: 6,
+            data: humidity,
+            lineStyle: { width: 2, color: "#2fb344" },
+            itemStyle: { color: "#2fb344" }
+          }
+        ]
+      });
+      window.addEventListener("resize", function () { chart.resize(); });
+    })();
+  </script>
+</body>
+</html>

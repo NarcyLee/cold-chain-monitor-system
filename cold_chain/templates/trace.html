@@ -1,7 +1,8 @@
 {% extends "layout.html" %}
-{% block title %}溯源查询 - 冷链溯源监测系统{% endblock %}
+{% block title %}溯源查询 - ColdTrace{% endblock %}
 {% block page_name %}溯源查询{% endblock %}
 {% block content %}
+<div class="ct-page">
 <div class="card mb-3">
   <div class="card-body">
     <form class="row g-2 align-items-end" id="trace-form">
@@ -56,6 +57,7 @@
       <div id="trace-equipment"></div>
     </div>
   </div>
+</div>
 </div>
 {% endblock %}
 {% block page_scripts %}

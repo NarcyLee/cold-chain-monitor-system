@@ -124,3 +124,27 @@ def gateway():
 def maintenance():
     """P18 设备维保工单页（FR-22）：工单列表、新增/完成与校准到期提醒推送。"""
     return render_template("maintenance.html")
+
+
+@page_bp.get("/enterprise-register")
+def enterprise_register():
+    """P19 企业注册页（FR-23）：公开页面，注册企业并自动生成企业超级管理员账号。"""
+    return render_template("enterprise_register.html")
+
+
+@page_bp.get("/employee-register")
+def employee_register():
+    """P20 员工注册页（FR-23）：公开页面，凭企业邀请码注册并归属对应企业与角色。"""
+    return render_template("employee_register.html")
+
+
+@page_bp.get("/invites")
+def invites():
+    """P21 邀请码与成员管理页（FR-23）：企业超级管理员生成邀请码、管理本企业成员。"""
+    return render_template("invites.html")
+
+
+@page_bp.get("/profile")
+def profile():
+    """P22 个人中心页（FR-23）：修改本人昵称、上传头像，未上传时展示默认头像。"""
+    return render_template("profile.html")

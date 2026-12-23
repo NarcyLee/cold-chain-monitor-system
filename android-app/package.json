@@ -1,0 +1,18 @@
+{
+  "name": "coldtrace-android",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ColdTrace 安卓端（UniApp 质检员端 H5 + Capacitor WebView 外壳）",
+  "scripts": {
+    "build:web": "python tools/build_web.py",
+    "sync": "cap sync android",
+    "build:apk": "cd android && gradlew.bat assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "6.2.4",
+    "@capacitor/core": "6.2.4"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "6.2.4"
+  }
+}

@@ -1,6 +1,8 @@
 -- 冷链两段溯源监测系统建表脚本（支持重复执行：先删后建）
 -- 字符集 utf8mb4，引擎 InnoDB；t_env_data 联合唯一索引兜底重复上报幂等
 
+DROP TABLE IF EXISTS t_enterprise_invite;
+DROP TABLE IF EXISTS t_enterprise;
 DROP TABLE IF EXISTS t_maintenance_order;
 DROP TABLE IF EXISTS t_gateway_access_log;
 DROP TABLE IF EXISTS t_system_config;
@@ -8,6 +10,7 @@ DROP TABLE IF EXISTS t_data_dict;
 DROP TABLE IF EXISTS t_notification;
 DROP TABLE IF EXISTS t_threshold_template;
 DROP TABLE IF EXISTS t_transport_route;
+DROP TABLE IF EXISTS t_quality_photo;
 DROP TABLE IF EXISTS t_quality_check;
 DROP TABLE IF EXISTS t_alarm;
 DROP TABLE IF EXISTS t_env_data;
@@ -23,12 +26,17 @@ CREATE TABLE t_user (
     id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
     username      VARCHAR(64)     NOT NULL COMMENT '账号',
     password_hash VARCHAR(255)    NOT NULL COMMENT '密码哈希',
-    role          VARCHAR(32)     NOT NULL COMMENT '角色：admin/operator/inspector',
+    role          VARCHAR(32)     NOT NULL COMMENT '角色：admin/operator/inspector/enterprise_admin',
     status        TINYINT         NOT NULL DEFAULT 1 COMMENT '1=启用，0=禁用',
     created_at    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    -- 多租户与个人中心新增字段（FR-23）：老账号 enterprise_id 为空保留兼容
+    enterprise_id BIGINT UNSIGNED DEFAULT NULL COMMENT '所属企业主键（空=历史兼容老账号）',
+    nickname      VARCHAR(64)     DEFAULT NULL COMMENT '个人昵称',
+    avatar        VARCHAR(255)    DEFAULT NULL COMMENT '头像相对路径（空=使用默认头像）',
     PRIMARY KEY (id),
-    UNIQUE KEY uk_username (username)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户账号表';
+    UNIQUE KEY uk_username (username),
+    KEY idx_enterprise (enterprise_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户账号表（含多租户与个人中心字段）';
 
 CREATE TABLE t_operation_log (
     id             BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
@@ -37,7 +45,9 @@ CREATE TABLE t_operation_log (
     content        VARCHAR(512)    DEFAULT NULL COMMENT '操作内容',
     ip             VARCHAR(64)     DEFAULT NULL COMMENT '操作来源IP',
     created_at     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '操作时间',
+    enterprise_id BIGINT UNSIGNED DEFAULT NULL COMMENT '所属企业主键（多租户隔离）',
     PRIMARY KEY (id),
+    KEY idx_enterprise (enterprise_id),
     KEY idx_created_at (created_at),
     KEY idx_operator_created (operator, created_at),
     KEY idx_type_created (operation_type, created_at)
@@ -53,7 +63,9 @@ CREATE TABLE t_cold_storage (
     humidity_upper    DECIMAL(6,2)    NOT NULL COMMENT '湿度告警上限H_h',
     humidity_lower    DECIMAL(6,2)    NOT NULL COMMENT '湿度滞环解除阈值L_h',
     remark            VARCHAR(255)    DEFAULT NULL COMMENT '备注',
+    enterprise_id BIGINT UNSIGNED DEFAULT NULL COMMENT '所属企业主键（多租户隔离）',
     PRIMARY KEY (id),
+    KEY idx_enterprise (enterprise_id),
     UNIQUE KEY uk_code (code)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='冷库档案表';
 
@@ -67,7 +79,9 @@ CREATE TABLE t_vehicle (
     humidity_upper    DECIMAL(6,2)    NOT NULL COMMENT '湿度告警上限H_h',
     humidity_lower    DECIMAL(6,2)    NOT NULL COMMENT '湿度滞环解除阈值L_h',
     remark            VARCHAR(255)    DEFAULT NULL COMMENT '备注',
+    enterprise_id BIGINT UNSIGNED DEFAULT NULL COMMENT '所属企业主键（多租户隔离）',
     PRIMARY KEY (id),
+    KEY idx_enterprise (enterprise_id),
     UNIQUE KEY uk_plate_no (plate_no)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='冷链车辆档案表';
 
@@ -83,7 +97,9 @@ CREATE TABLE t_threshold_template (
     remark           VARCHAR(255)    DEFAULT NULL COMMENT '备注',
     created_by       VARCHAR(64)     DEFAULT NULL COMMENT '创建人账号',
     created_at       DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    enterprise_id BIGINT UNSIGNED DEFAULT NULL COMMENT '所属企业主键（多租户隔离）',
     PRIMARY KEY (id),
+    KEY idx_enterprise (enterprise_id),
     UNIQUE KEY uk_category (category)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='品类预警阈值模板表';
 
@@ -106,7 +122,9 @@ CREATE TABLE t_equipment (
     remark         VARCHAR(255)    DEFAULT NULL COMMENT '备注',
     created_by     VARCHAR(64)     DEFAULT NULL COMMENT '创建人账号',
     created_at     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    enterprise_id BIGINT UNSIGNED DEFAULT NULL COMMENT '所属企业主键（多租户隔离）',
     PRIMARY KEY (id),
+    KEY idx_enterprise (enterprise_id),
     UNIQUE KEY uk_code (code),
     KEY idx_status (status),
     KEY idx_batch (current_batch_no)
@@ -126,7 +144,9 @@ CREATE TABLE t_maintenance_order (
     status              VARCHAR(16)     NOT NULL DEFAULT 'completed' COMMENT '状态：pending/completed',
     created_by          VARCHAR(64)     DEFAULT NULL COMMENT '创建人账号',
     created_at          DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    enterprise_id BIGINT UNSIGNED DEFAULT NULL COMMENT '所属企业主键（多租户隔离）',
     PRIMARY KEY (id),
+    KEY idx_enterprise (enterprise_id),
     KEY idx_equipment_created (equipment_id, created_at),
     KEY idx_status_created (status, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='设备维保工单表（FR-22）';
@@ -144,7 +164,9 @@ CREATE TABLE t_batch (
     status               VARCHAR(32)     NOT NULL DEFAULT 'new' COMMENT '状态：new/in_storage/in_transit',
     created_by           VARCHAR(64)     DEFAULT NULL COMMENT '创建人账号',
     created_at           DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    enterprise_id BIGINT UNSIGNED DEFAULT NULL COMMENT '所属企业主键（多租户隔离）',
     PRIMARY KEY (id),
+    KEY idx_enterprise (enterprise_id),
     UNIQUE KEY uk_batch_no (batch_no),
     KEY idx_status_created (status, created_at),
     KEY idx_category (category)
@@ -158,7 +180,9 @@ CREATE TABLE t_transfer_record (
     vehicle_id     BIGINT UNSIGNED DEFAULT NULL COMMENT '绑定车辆档案编号',
     operator       VARCHAR(64)     DEFAULT NULL COMMENT '操作人账号',
     created_at     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '操作时间',
+    enterprise_id BIGINT UNSIGNED DEFAULT NULL COMMENT '所属企业主键（多租户隔离）',
     PRIMARY KEY (id),
+    KEY idx_enterprise (enterprise_id),
     KEY idx_batch_created (batch_no, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='流转记录表';
 
@@ -169,7 +193,9 @@ CREATE TABLE t_env_data (
     humidity    DECIMAL(6,2)    NOT NULL COMMENT '湿度采集值（百分比）',
     recorded_at DATETIME        NOT NULL COMMENT '采集时间',
     source      VARCHAR(16)     NOT NULL DEFAULT 'simulate' COMMENT '来源：simulate/sensor',
+    enterprise_id BIGINT UNSIGNED DEFAULT NULL COMMENT '所属企业主键（多租户隔离）',
     PRIMARY KEY (id),
+    KEY idx_enterprise (enterprise_id),
     UNIQUE KEY uk_batch_time (batch_no, recorded_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='温湿度数据表';
 
@@ -183,7 +209,9 @@ CREATE TABLE t_alarm (
     triggered_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '触发时间',
     confirmed_by  VARCHAR(64)     DEFAULT NULL COMMENT '确认人账号',
     confirmed_at  DATETIME        DEFAULT NULL COMMENT '确认时间',
+    enterprise_id BIGINT UNSIGNED DEFAULT NULL COMMENT '所属企业主键（多租户隔离）',
     PRIMARY KEY (id),
+    KEY idx_enterprise (enterprise_id),
     KEY idx_batch_type_status (batch_no, alarm_type, status),
     KEY idx_status_triggered (status, triggered_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='告警记录表';
@@ -195,7 +223,9 @@ CREATE TABLE t_quality_check (
     remark     VARCHAR(512)    DEFAULT NULL COMMENT '备注；判合格且有未处理告警时必填',
     inspector  VARCHAR(64)     DEFAULT NULL COMMENT '质检员账号',
     created_at DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '提交时间',
+    enterprise_id BIGINT UNSIGNED DEFAULT NULL COMMENT '所属企业主键（多租户隔离）',
     PRIMARY KEY (id),
+    KEY idx_enterprise (enterprise_id),
     KEY idx_batch_created (batch_no, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='质检单表';
 
@@ -209,7 +239,9 @@ CREATE TABLE t_quality_photo (
     size_bytes INT UNSIGNED    DEFAULT NULL COMMENT '文件字节数',
     uploader   VARCHAR(64)     DEFAULT NULL COMMENT '上传质检员账号',
     created_at DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '上传时间',
+    enterprise_id BIGINT UNSIGNED DEFAULT NULL COMMENT '所属企业主键（多租户隔离）',
     PRIMARY KEY (id),
+    KEY idx_enterprise (enterprise_id),
     KEY idx_batch (batch_no),
     KEY idx_check (check_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='质检照片元数据表';
@@ -226,7 +258,9 @@ CREATE TABLE t_transport_route (
     remark            VARCHAR(255)    DEFAULT NULL COMMENT '备注',
     created_by        VARCHAR(64)     DEFAULT NULL COMMENT '创建人账号',
     created_at        DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    enterprise_id BIGINT UNSIGNED DEFAULT NULL COMMENT '所属企业主键（多租户隔离）',
     PRIMARY KEY (id),
+    KEY idx_enterprise (enterprise_id),
     KEY idx_batch (batch_no),
     KEY idx_status_created (status, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='运输路线表';
@@ -246,7 +280,9 @@ CREATE TABLE t_notification (
     category   VARCHAR(32)     NOT NULL DEFAULT 'alarm' COMMENT '通知分类：alarm/quality/system（FR-16）',
     priority   VARCHAR(16)     NOT NULL DEFAULT 'normal' COMMENT '优先级：low/normal/high（FR-16）',
     read_at    DATETIME        DEFAULT NULL COMMENT '实际已读时间，未读为 NULL（FR-16）',
+    enterprise_id BIGINT UNSIGNED DEFAULT NULL COMMENT '所属企业主键（多租户隔离）',
     PRIMARY KEY (id),
+    KEY idx_enterprise (enterprise_id),
     KEY idx_user_read (user_id, is_read, created_at),
     KEY idx_alarm (alarm_id),
     KEY idx_user_category (user_id, category, created_at)
@@ -306,3 +342,33 @@ CREATE TABLE t_gateway_access_log (
     KEY idx_created_at (created_at),
     KEY idx_ip_created (ip, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='API 网关访问日志表（FR-19）';
+
+-- 企业表（FR-23 授权新增）：多租户根实体，企业名称唯一，注册成功自动生成企业超级管理员账号
+CREATE TABLE t_enterprise (
+    id             BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+    name           VARCHAR(128)    NOT NULL COMMENT '企业名称（唯一）',
+    contact_person VARCHAR(64)     NOT NULL COMMENT '联系人',
+    contact_phone  VARCHAR(32)     NOT NULL COMMENT '联系电话',
+    status         TINYINT         NOT NULL DEFAULT 1 COMMENT '1=正常，0=停用',
+    created_at     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_name (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='企业表（FR-23 多租户）';
+
+-- 企业邀请码表（FR-23 授权新增）：企业超级管理员生成，一次性消耗，绑定目标角色与有效期
+CREATE TABLE t_enterprise_invite (
+    id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+    enterprise_id BIGINT UNSIGNED NOT NULL COMMENT '所属企业主键',
+    invite_code   VARCHAR(64)     NOT NULL COMMENT '邀请码（唯一）',
+    target_role   VARCHAR(32)     NOT NULL COMMENT '目标角色：operator/inspector',
+    expires_at    DATETIME        NOT NULL COMMENT '过期时间',
+    consumed      TINYINT         NOT NULL DEFAULT 0 COMMENT '是否已消耗：0=未使用，1=已使用',
+    consumed_at   DATETIME        DEFAULT NULL COMMENT '消耗时间',
+    consumed_by   VARCHAR(64)     DEFAULT NULL COMMENT '消耗人账号',
+    created_by    VARCHAR(64)     DEFAULT NULL COMMENT '生成人账号',
+    created_at    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_invite_code (invite_code),
+    KEY idx_enterprise (enterprise_id),
+    KEY idx_expires (expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='企业邀请码表（FR-23）';

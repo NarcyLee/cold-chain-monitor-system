@@ -1,9 +1,12 @@
 /**
  * 统一请求层：封装 uni.request，注入 token，按业务 code 分流。
  * 与 Web 端 request.js 口径一致：code=0 返回 data；1002 清会话跳登录；其余抛错。
+ *
+ * 移动端只对接 Flask Web 后端接口：服务器地址保存在本地存储 cc_base_url
+ * （登录页填写并校验），所有请求拼接为 <服务器地址>/api/<path>。
  */
 
-const BASE_URL = ""; // 演示环境与后端同域；分域部署时在此填写网关地址
+const BASE_URL_KEY = "cc_base_url";
 const TOKEN_KEY = "cc_token";
 const USER_KEY = "cc_user";
 
@@ -28,6 +31,34 @@ export function set_session(token, user) {
 export function clear_session() {
   uni.removeStorageSync(TOKEN_KEY);
   uni.removeStorageSync(USER_KEY);
+}
+
+/** 规范化服务器地址：空值返回空串，补齐 http:// 并去掉末尾斜杠。 */
+export function normalize_base_url(raw) {
+  let text = String(raw || "").trim();
+  if (!text) {
+    return "";
+  }
+  if (!/^https?:\/\//i.test(text)) {
+    text = "http://" + text;
+  }
+  return text.replace(/\/+$/, "");
+}
+
+/** 读取已保存的 Flask 后端服务器地址（未设置返回空串）。 */
+export function get_base_url() {
+  return normalize_base_url(uni.getStorageSync(BASE_URL_KEY) || "");
+}
+
+/** 保存服务器地址到本地存储；传空值则清除。返回规范化后的地址。 */
+export function set_base_url(raw) {
+  const text = normalize_base_url(raw);
+  if (text) {
+    uni.setStorageSync(BASE_URL_KEY, text);
+  } else {
+    uni.removeStorageSync(BASE_URL_KEY);
+  }
+  return text;
 }
 
 function build_query(query) {
@@ -62,7 +93,7 @@ export function request(method, path, data, query) {
       header.Authorization = "Bearer " + token;
     }
     uni.request({
-      url: BASE_URL + "/api" + path + build_query(query),
+      url: get_base_url() + "/api" + path + build_query(query),
       method,
       data,
       header,
@@ -78,7 +109,7 @@ export function request(method, path, data, query) {
         reject(body);
       },
       fail() {
-        reject({ code: -1, message: "网络异常，请检查服务是否启动" });
+        reject({ code: -1, message: "网络异常，请检查服务器地址与后端服务是否可用" });
       },
     });
   });
@@ -97,7 +128,7 @@ export function upload(path, filePath, formData, name) {
       header.Authorization = "Bearer " + token;
     }
     uni.uploadFile({
-      url: BASE_URL + "/api" + path,
+      url: get_base_url() + "/api" + path,
       filePath,
       name: name || "file",
       formData: formData || {},

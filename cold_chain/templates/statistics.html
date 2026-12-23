@@ -1,7 +1,8 @@
 {% extends "layout.html" %}
-{% block title %}统计报表中心 - 冷链溯源监测系统{% endblock %}
+{% block title %}统计报表中心 - ColdTrace{% endblock %}
 {% block page_name %}统计报表中心{% endblock %}
 {% block content %}
+<div class="ct-page">
 {# 统计报表中心：跨批次聚合统计，全角色只读，不改变任何业务状态 #}
 <div class="row g-3 mb-3" id="stat-cards">
   <div class="col-md-2">
@@ -90,7 +91,9 @@
     </div></div>
   </div>
 </div>
+</div>
 {% endblock %}
-{% block scripts %}
+{% block page_scripts %}
+<script src="{{ url_for('static', filename='vendor/js/echarts.min.js') }}"></script>
 <script src="{{ url_for('static', filename='js/pages/statistics.js') }}"></script>
 {% endblock %}

@@ -1,7 +1,8 @@
 {% extends "layout.html" %}
-{% block title %}审计分析 - 冷链溯源监测系统{% endblock %}
+{% block title %}审计分析 - ColdTrace{% endblock %}
 {% block page_name %}审计分析{% endblock %}
 {% block content %}
+<div class="ct-page">
 {# 操作日志审计分析：仅管理员可见，基于 t_operation_log 只读聚合，不修改日志记录 #}
 <div class="row g-3 mb-3" id="audit-cards">
   <div class="col-md-2">
@@ -104,6 +105,7 @@
       </p>
     </div></div>
   </div>
+</div>
 </div>
 {% endblock %}
 {% block page_scripts %}

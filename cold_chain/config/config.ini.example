@@ -65,3 +65,8 @@ port = 5000
 photo_dir = uploads/quality
 max_bytes = 1048576
 allowed_ext = jpg,jpeg,png,gif,webp
+
+# 头像上传配置（FR-23 个人中心）：目录相对项目根，单文件上限须小于网关 max_content_length
+avatar_dir = uploads/avatars
+avatar_max_bytes = 1048576
+avatar_allowed_ext = jpg,jpeg,png,gif,webp

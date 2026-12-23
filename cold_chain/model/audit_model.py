@@ -9,7 +9,17 @@
 4. 异常行为查询按操作人分组并返回最近发生时间，供 service 层判定等级。
 """
 
+from common.tenant import get_current_enterprise_id
 from model.db import execute_query
+
+
+def _append_tenant(params):
+    """按当前租户上下文追加日志归属过滤条件，返回 SQL 片段；无上下文返回空。"""
+    enterprise_id = get_current_enterprise_id()
+    if enterprise_id is None:
+        return ""
+    params.append(enterprise_id)
+    return " AND enterprise_id = %s"
 
 
 def _time_clause(column, start_time, end_time, params):
@@ -28,6 +38,7 @@ def count_logs(start_time=None, end_time=None):
     """统计时间范围内的日志总数。"""
     params = []
     where = _time_clause("created_at", start_time, end_time, params)
+    where += _append_tenant(params)
     sql = "SELECT COUNT(*) AS total FROM t_operation_log WHERE 1=1" + where
     rows = execute_query(sql, tuple(params))
     return rows[0]["total"] if rows else 0
@@ -37,6 +48,7 @@ def count_distinct_operators(start_time=None, end_time=None):
     """统计时间范围内的独立操作人数。"""
     params = []
     where = _time_clause("created_at", start_time, end_time, params)
+    where += _append_tenant(params)
     sql = (
         "SELECT COUNT(DISTINCT operator) AS total FROM t_operation_log WHERE 1=1"
         + where
@@ -49,6 +61,7 @@ def count_by_type(start_time=None, end_time=None):
     """按操作类型统计日志数量，返回 [{operation_type, cnt}]（按数量降序）。"""
     params = []
     where = _time_clause("created_at", start_time, end_time, params)
+    where += _append_tenant(params)
     sql = (
         "SELECT operation_type, COUNT(*) AS cnt FROM t_operation_log WHERE 1=1"
         + where
@@ -61,6 +74,7 @@ def count_by_operator(start_time=None, end_time=None):
     """按操作人统计日志数量，返回 [{operator, cnt}]（按数量降序）。"""
     params = []
     where = _time_clause("created_at", start_time, end_time, params)
+    where += _append_tenant(params)
     sql = (
         "SELECT operator, COUNT(*) AS cnt FROM t_operation_log WHERE 1=1"
         + where
@@ -73,6 +87,7 @@ def count_by_hour(start_time=None, end_time=None):
     """按小时（0~23）统计日志数量，返回 [{hour, cnt}]；缺失小时由 service 补零。"""
     params = []
     where = _time_clause("created_at", start_time, end_time, params)
+    where += _append_tenant(params)
     sql = (
         "SELECT HOUR(created_at) AS hour, COUNT(*) AS cnt "
         "FROM t_operation_log WHERE 1=1"
@@ -86,6 +101,7 @@ def count_by_day(start_time=None, end_time=None):
     """按日统计日志数量，返回 [{day, cnt}]，用于审计趋势。"""
     params = []
     where = _time_clause("created_at", start_time, end_time, params)
+    where += _append_tenant(params)
     sql = (
         "SELECT DATE_FORMAT(created_at, '%%Y-%%m-%%d') AS day, COUNT(*) AS cnt "
         "FROM t_operation_log WHERE 1=1"
@@ -99,6 +115,7 @@ def find_login_failed_by_operator(start_time=None, end_time=None, threshold=3):
     """统计登录失败次数达到阈值（含）的操作人，返回 [{operator, cnt, last_time}]。"""
     params = []
     where = _time_clause("created_at", start_time, end_time, params)
+    where += _append_tenant(params)
     params.append(threshold)
     sql = (
         "SELECT operator, COUNT(*) AS cnt, MAX(created_at) AS last_time "
@@ -113,6 +130,7 @@ def find_forbidden_by_operator(start_time=None, end_time=None):
     """统计越权访问尝试，返回 [{operator, cnt, last_time}]。"""
     params = []
     where = _time_clause("created_at", start_time, end_time, params)
+    where += _append_tenant(params)
     sql = (
         "SELECT operator, COUNT(*) AS cnt, MAX(created_at) AS last_time "
         "FROM t_operation_log WHERE operation_type = 'forbidden_access'"
@@ -133,6 +151,7 @@ def find_sensitive_ops_by_operator(start_time=None, end_time=None, types=()):
     placeholders = ", ".join(["%s"] * len(types))
     params.extend(types)
     where = _time_clause("created_at", start_time, end_time, params)
+    where += _append_tenant(params)
     sql = (
         "SELECT operator, COUNT(*) AS cnt, MAX(created_at) AS last_time "
         "FROM t_operation_log WHERE operation_type IN ("
@@ -150,6 +169,7 @@ def find_night_ops_by_operator(
     """统计非工作时段（默认 0:00~5:59）的操作，返回 [{operator, cnt, last_time}]。"""
     params = [start_hour, end_hour]
     where = _time_clause("created_at", start_time, end_time, params)
+    where += _append_tenant(params)
     sql = (
         "SELECT operator, COUNT(*) AS cnt, MAX(created_at) AS last_time "
         "FROM t_operation_log WHERE HOUR(created_at) BETWEEN %s AND %s"

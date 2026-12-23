@@ -6,6 +6,7 @@ model 层"的分层约定；所有查询均参数化，复用 t_batch 的 idx_st
 """
 
 from common.enums import BatchStatus, TransferType
+from common.tenant import get_current_enterprise_id, tenant_clause, tenant_insert
 from model.db import execute_query, execute_update, transaction
 
 _LIST_COLUMNS = "id, batch_no, product_name, status, created_by, created_at"
@@ -27,7 +28,10 @@ def _build_where(filters):
     clauses = []
     params = []
     if not filters:
-        return "", params
+        enterprise_id = get_current_enterprise_id()
+        if enterprise_id is None:
+            return "", params
+        return " WHERE enterprise_id = %s", [enterprise_id]
     if filters.get("batch_no"):
         clauses.append("batch_no LIKE %s")
         params.append("%" + str(filters["batch_no"]) + "%")
@@ -43,18 +47,29 @@ def _build_where(filters):
     if filters.get("end_time"):
         clauses.append("created_at <= %s")
         params.append(filters["end_time"])
+    enterprise_id = get_current_enterprise_id()
+    if enterprise_id is not None:
+        clauses.append("enterprise_id = %s")
+        params.append(enterprise_id)
     return (" WHERE " + " AND ".join(clauses)) if clauses else "", params
 
 
 def get_batch_by_no(batch_no):
-    """按批次编号查询，溯源主入口。"""
-    rows = execute_query("SELECT * FROM t_batch WHERE batch_no = %s", (batch_no,))
+    """按批次编号查询，溯源主入口；租户上下文非空时限定本企业批次。"""
+    clause, extra = tenant_clause()
+    rows = execute_query(
+        "SELECT * FROM t_batch WHERE batch_no = %s" + clause,
+        tuple([batch_no] + extra),
+    )
     return rows[0] if rows else None
 
 
 def get_batch_by_id(batch_id):
-    """按主键查询批次。"""
-    rows = execute_query("SELECT * FROM t_batch WHERE id = %s", (batch_id,))
+    """按主键查询批次；租户上下文非空时限定本企业批次。"""
+    clause, extra = tenant_clause()
+    rows = execute_query(
+        "SELECT * FROM t_batch WHERE id = %s" + clause, tuple([batch_id] + extra)
+    )
     return rows[0] if rows else None
 
 
@@ -93,12 +108,16 @@ def insert_batch(data):
     覆盖字段缺省写入 NULL，表示交由三级优先级解析；保留兼容：旧调用方仅传
     batch_no/product_name/status/created_by 时，用 data.get 取空值即可。
     """
+    col_sql, ph_sql, extra = tenant_insert()
     return execute_update(
         "INSERT INTO t_batch "
         "(batch_no, product_name, category, template_id, "
         "override_temp_upper, override_temp_lower, "
-        "override_humidity_upper, override_humidity_lower, status, created_by) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+        "override_humidity_upper, override_humidity_lower, status, created_by"
+        + col_sql
+        + ") VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s"
+        + ph_sql
+        + ")",
         (
             data["batch_no"],
             data["product_name"],
@@ -110,29 +129,37 @@ def insert_batch(data):
             data.get("override_humidity_lower"),
             data["status"],
             data["created_by"],
-        ),
+        )
+        + tuple(extra),
     )
 
 
 def update_batch_status(batch_id, status):
-    """推进批次状态。"""
+    """推进批次状态；租户上下文非空时限定本企业批次。"""
+    clause, extra = tenant_clause()
     return execute_update(
-        "UPDATE t_batch SET status = %s WHERE id = %s", (status, batch_id)
+        "UPDATE t_batch SET status = %s WHERE id = %s" + clause,
+        tuple([status, batch_id] + extra),
     )
 
 
 def insert_transfer(data):
-    """写入流转记录。"""
+    """写入流转记录，自动写入当前租户企业 ID。"""
+    col_sql, ph_sql, extra = tenant_insert()
     return execute_update(
-        "INSERT INTO t_transfer_record (batch_no, operation_type, location, vehicle_id, operator) "
-        "VALUES (%s, %s, %s, %s, %s)",
+        "INSERT INTO t_transfer_record (batch_no, operation_type, location, vehicle_id, operator"
+        + col_sql
+        + ") VALUES (%s, %s, %s, %s, %s"
+        + ph_sql
+        + ")",
         (
             data["batch_no"],
             data["operation_type"],
             data.get("location"),
             data.get("vehicle_id"),
             data["operator"],
-        ),
+        )
+        + tuple(extra),
     )
 
 
@@ -146,6 +173,10 @@ def list_transfers(batch_no, start_time=None, end_time=None):
     if end_time:
         clauses.append("created_at <= %s")
         params.append(end_time)
+    enterprise_id = get_current_enterprise_id()
+    if enterprise_id is not None:
+        clauses.append("enterprise_id = %s")
+        params.append(enterprise_id)
     return execute_query(
         "SELECT * FROM t_transfer_record WHERE "
         + " AND ".join(clauses)
@@ -155,20 +186,29 @@ def list_transfers(batch_no, start_time=None, end_time=None):
 
 
 def transfer_with_status(batch_id, status, transfer_data):
-    """事务：同时更新批次状态并写入流转记录。"""
+    """事务：同时更新批次状态并写入流转记录（租户上下文非空时自动归属企业）。"""
+    clause, extra = tenant_clause()
+    col_sql, ph_sql, insert_extra = tenant_insert()
     return transaction(
         [
-            ("UPDATE t_batch SET status = %s WHERE id = %s", (status, batch_id)),
             (
-                "INSERT INTO t_transfer_record (batch_no, operation_type, location, vehicle_id, operator) "
-                "VALUES (%s, %s, %s, %s, %s)",
+                "UPDATE t_batch SET status = %s WHERE id = %s" + clause,
+                tuple([status, batch_id] + extra),
+            ),
+            (
+                "INSERT INTO t_transfer_record (batch_no, operation_type, location, vehicle_id, operator"
+                + col_sql
+                + ") VALUES (%s, %s, %s, %s, %s"
+                + ph_sql
+                + ")",
                 (
                     transfer_data["batch_no"],
                     transfer_data["operation_type"],
                     transfer_data.get("location"),
                     transfer_data.get("vehicle_id"),
                     transfer_data["operator"],
-                ),
+                )
+                + tuple(insert_extra),
             ),
         ]
     )
@@ -183,8 +223,11 @@ def count_by_status():
     仅做聚合，不筛选、不改变任何业务状态。复用 idx_status_created 索引；
     以字典返回，缺失的状态由 service 层补零，保证看板三态齐全。
     """
+    clause, extra = tenant_clause()
+    where = " WHERE 1=1" + clause if clause else ""
     rows = execute_query(
-        "SELECT status, COUNT(*) AS count FROM t_batch GROUP BY status"
+        "SELECT status, COUNT(*) AS count FROM t_batch" + where + " GROUP BY status",
+        tuple(extra),
     )
     return {row["status"]: row["count"] for row in rows}
 

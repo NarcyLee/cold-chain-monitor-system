@@ -5,7 +5,7 @@
 (function (window) {
   "use strict";
 
-  var ROLE_TEXT = { admin: "系统管理员", operator: "仓库操作员", inspector: "质检员" };
+  var ROLE_TEXT = { admin: "系统管理员", operator: "仓库操作员", inspector: "质检员", enterprise_admin: "企业超级管理员" };
   var BATCH_STATUS = {
     new: ["新建", "secondary"],
     in_storage: ["在库", "primary"],
@@ -192,7 +192,12 @@
       document.querySelectorAll("[data-roles]"),
       function (el) {
         var roles = (el.getAttribute("data-roles") || "all").split(",");
-        var visible = roles.indexOf("all") !== -1 || roles.indexOf(user.role) !== -1;
+        // 企业超级管理员在本企业内拥有管理员级权限，admin 标记的菜单对其同样可见
+        var user_roles = user.role === "enterprise_admin" ? [user.role, "admin"] : [user.role];
+        var visible = roles.indexOf("all") !== -1;
+        for (var i = 0; i < user_roles.length; i += 1) {
+          if (roles.indexOf(user_roles[i]) !== -1) { visible = true; }
+        }
         if (!visible) {
           el.style.display = "none";
         }

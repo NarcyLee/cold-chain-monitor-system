@@ -1,8 +1,10 @@
 # 面向中小生鲜企业的冷链两段溯源监测系统
 
+> 平台名称：**ColdTrace**（Web 管理端界面品牌名）。
+
 一个以生鲜批次为主线的 Web 管理端课程设计项目，贯通"仓储段 + 转运段"的流转记录、温湿度时序数据、告警记录与质检记录，实现全链路可追溯。告警采用经典自动控制中的继电滞环双阈值特性，温度与湿度各自独立判定，互不干扰。
 
-> 当前阶段为仓库上线准备：后端分层代码、核心业务规则、数据库建表脚本、Web 前端页面（Bootstrap + ECharts）、UniApp 质检员移动端与自动化 pytest 用例（834 项）均已就绪，配套文档齐全；测试方案见 [`docs/test.md`](docs/test.md)。
+> 当前阶段为仓库上线准备：后端分层代码、核心业务规则、数据库建表脚本、Web 前端页面（Bootstrap + ECharts）、UniApp 质检员移动端与自动化 pytest 用例（883 项）均已就绪，配套文档齐全；测试方案见 [`docs/test.md`](docs/test.md)。
 
 ---
 
@@ -37,6 +39,7 @@
 25. 离线缓存（路线 A-2：队列状态机本地缓存质检提交，网络异常入队、联网恢复自动补传、冲突提示与手动重试，复用现有 `POST /api/quality-checks`，不新增后端接口与表）
 26. 质检照片上传（路线 A-3：新增 t_quality_photo 表与接口 71 上传 inspector/72 查询 inspector+admin、错误码 5006～5008；类型白名单/大小上限/安全文件名落盘，UniApp 拍照与相册选图上传）
 27. 校准提醒与设备维保工单（FR-22 授权增值模块：承接 FR-14 设备台账与 FR-17 站内通知，新增 t_maintenance_order 表保存完整维保明细，与 t_equipment 维保记录摘要区分；校准到期前按去重规则自动推送 system/high 站内通知，维保完成时联动回写设备校准信息并清除逾期标记；新增接口 73～77、错误码 7003～7005 与 P18 页面，管理员增改与推送、操作员只读）
+28. 企业多租户/邀请码/个人中心（FR-23：新增 t_enterprise 与 t_enterprise_invite 表，t_user 增加 enterprise_id/nickname/avatar，全部业务表新增 enterprise_id；企业注册自动生成企业超级管理员、邀请码一次性员工注册、企业成员管理、个人昵称与头像上传；登录用户企业非空时业务查询/详情/更新自动租户过滤，历史老账号 enterprise_id 为空保持兼容；新增接口 78～88、错误码 9101～9110 与 P19～P22 页面）
 
 角色分为系统管理员、仓库操作员、质检员三类，权限在后端强制校验，越权访问拦截并留下日志。
 
@@ -47,13 +50,13 @@
 | 层次 | 技术 | 说明 |
 | --- | --- | --- |
 | 后端 | Python Flask | 分层组织：路由、业务规则、数据访问、公共工具 |
-| 数据库 | MySQL | 18 张表（原 13 张含设备台账 t_equipment + FR-18 新增 t_data_dict/t_system_config + FR-19 新增 t_gateway_access_log、FR-21 新增 t_quality_photo、FR-22 新增 t_maintenance_order），建表 SQL 支持重复执行 |
+| 数据库 | MySQL | 20 张表（原 13 张含设备台账 t_equipment + FR-18 新增 t_data_dict/t_system_config + FR-19 新增 t_gateway_access_log、FR-21 新增 t_quality_photo、FR-22 新增 t_maintenance_order、FR-23 新增 t_enterprise/t_enterprise_invite），建表 SQL 支持重复执行 |
 | 前端 | Bootstrap + ECharts | 管理端页面、温湿度曲线看板与批次生命周期看板；通用表格增强工具提供本地排序/搜索/CSV 导出 |
 | 仿真 | 独立 Python 脚本 | 固定随机种子 `20261201`，采样间隔 `5s`，按需运行、不驻留 |
 | 认证 | JWT | token 有效期 2 小时，密钥不入库 |
 | 依赖管理 | venv + requirements.txt | 精确版本，无模糊范围 |
 | 静态校验 | ruff / black / isort | 配置见根目录 `pyproject.toml`；一键门禁见 `check_all.py` |
-| 测试 | pytest + pytest-cov + Playwright + hypothesis | 用例已落地（834 项 pytest，含 50 接口集成测试、统计报表 19 项、审计分析 22 项、通知增强 23 项、字典配置 23 项、API 网关 23 项、属性测试 9 项、溯源报告 12 项、指标埋点 11 项、结构化日志 11 项、数据迁移 10 项、部署配置 10 项、扫码批次查询 9 项、质检照片上传 15 项与维保工单 24 项；3 项 E2E 全链路、57 项前端工具单测），方案见 `docs/test.md`；覆盖率见 `coverage_report.py`；E2E 见 `npm run e2e`；前端单测见 `npm run test:web`；接口压测见 `loadtest/`（Locust）；一键门禁见 `check_all.py` |
+| 测试 | pytest + pytest-cov + Playwright + hypothesis | 用例已落地（883 项 pytest，含 50 接口集成测试、统计报表 19 项、审计分析 22 项、通知增强 23 项、字典配置 23 项、API 网关 23 项、属性测试 9 项、溯源报告 12 项、指标埋点 11 项、结构化日志 11 项、数据迁移 10 项、部署配置 10 项、扫码批次查询 9 项、质检照片上传 15 项、维保工单 24 项与企业多租户/邀请码/个人中心 49 项；3 项 E2E 全链路、57 项前端工具单测），方案见 `docs/test.md`；覆盖率见 `coverage_report.py`；E2E 见 `npm run e2e`；前端单测见 `npm run test:web`；接口压测见 `loadtest/`（Locust）；一键门禁见 `check_all.py` |
 | 拓展（可选） | UniApp（HBuilderX） | 质检员移动端（源码交付，含批次阈值只读查看），不含真机打包 |
 
 ---
@@ -98,13 +101,26 @@ cold-chain-trace-system/
 │   ├── locustfile.py            # 压测用户行为：只读为主、告警确认可控
 │   ├── requirements-loadtest.txt # 压测依赖精确版本（locust==2.32.10）
 │   └── README.md                # 压测运行方式、场景、结果说明与污染控制
+├── desktop/                     # Windows 桌面端打包层（不改业务代码）
+│   ├── launcher.py              # 桌面入口：自动创建私有 MySQL/自动初始化 + 内嵌 Flask 服务 + 后台控制台
+│   ├── build_windows.py         # PyInstaller 构建单文件 release/windows/ColdTrace.exe
+│   └── requirements-build.txt   # 打包依赖精确版本（pyinstaller==6.16.0）
+├── android-app/                 # 安卓端：UniApp 质检员端 H5 + Capacitor 6.2.4 外壳
+│   ├── capacitor.config.json    # 应用配置（appId=com.coldtrace.app，webDir=www，启用 CapacitorHttp 原生桥）
+│   ├── package.json             # Capacitor 精确版本依赖
+│   ├── uniapp-build/            # UniApp H5 编译工程（Vite 5.2.8 + @dcloudio/vite-plugin-uni，src/ 由 uniapp/ 同步）
+│   ├── tools/build_web.py       # 同步 uniapp/ 源码 → 编译 H5 → 输出 www/
+│   └── android/                 # Capacitor Android 工程（Manifest 已允许局域网明文访问）
+├── release/                     # 应用构建产物（本地生成，已 gitignore）
+│   ├── windows/ColdTrace.exe    # Windows 桌面端（单文件，约 23MB）
+│   └── android/ColdTrace.apk    # 安卓端安装包（约 4.4MB）
 ├── cold_chain/                  # 后端服务源码（部署工作目录）
 │   ├── app.py                   # Flask 应用入口：加载配置、注册蓝图、异常捕获
 │   ├── init_env.py              # 一键初始化：装依赖、建库、启动服务
 │   ├── requirements.txt         # 精确版本依赖清单
 │   ├── common/                  # 公共层：响应封装、常量、异常码、JWT、日志
 │   ├── config/                  # 配置层：config.py、config.ini.example（模板）
-│   ├── db/                      # schema.sql：18 张表建表脚本
+│   ├── db/                      # schema.sql：20 张表建表脚本
 │   ├── model/                   # 数据访问层：各表读写封装
 │   ├── service/                 # 业务规则层：滞环判定、权限、质检备注、溯源等
 │   ├── gateway/                 # API 网关前置拦截层：请求追踪/限流/安全头/访问日志（FR-19）
@@ -112,7 +128,7 @@ cold-chain-trace-system/
 │   ├── logging_config/          # 结构化日志：JSON Formatter + 请求 ID + 分级落盘（路线 B-2）
 │   ├── alembic.ini              # 数据迁移配置（脚本位置/版本表，无连接串）
 │   ├── migrations/              # Alembic 基线迁移：env.py + versions 基线 no-op（路线 B-3）
-│   ├── route/                   # 应用层：19 个业务蓝图，77 个接口（另含页面与静态资源蓝图）
+│   ├── route/                   # 应用层：21 个业务蓝图，88 个接口（另含页面与静态资源蓝图）
 │   ├── simulator/               # 温湿度仿真脚本（独立进程）
 │   ├── static/js/table-enhance.js # 通用表格增强工具：本地排序/搜索/CSV 导出（纯前端）
 │   └── logs/                    # 本地日志目录（仅保留 .gitkeep）
@@ -133,12 +149,12 @@ cold-chain-trace-system/
 | [`docs/可行性分析报告.md`](docs/可行性分析报告.md) | 独立可行性分析报告（技术/经济/操作/进度） |
 | [`docs/proposal.md`](docs/proposal.md) | 方案设计：五层架构、模块职责、业务数据流、规则判定逻辑 |
 | [`docs/plan.md`](docs/plan.md) | 实施计划：WBS、里程碑、RePPIT 实现步骤、验收标准 |
-| [`docs/需求规格说明书.md`](docs/需求规格说明书.md) | FR-01～FR-22、BR-01～BR-05、NFR-01～NFR-11 |
+| [`docs/需求规格说明书.md`](docs/需求规格说明书.md) | FR-01～FR-23、BR-01～BR-05、NFR-01～NFR-11 |
 | [`docs/概要设计说明书.md`](docs/概要设计说明书.md) | 总体架构、模块划分、接口设计、业务规则概要策略 |
 | [`docs/详细设计说明书.md`](docs/详细设计说明书.md) | 函数级设计、5 个核心算法伪代码、前端页面映射 |
-| [`docs/数据库设计文档.md`](docs/数据库设计文档.md) | E-R 文字说明、18 张表结构、建表 SQL、数据字典 |
-| [`docs/页面规划说明书.md`](docs/页面规划说明书.md) | 18 个页面的布局、组件字段、交互、权限与演示路径 |
-| [`docs/api.md`](docs/api.md) | 77 个接口的请求参数、响应结构与错误码 |
+| [`docs/数据库设计文档.md`](docs/数据库设计文档.md) | E-R 文字说明、20 张表结构、建表 SQL、数据字典 |
+| [`docs/页面规划说明书.md`](docs/页面规划说明书.md) | 22 个页面的布局、组件字段、交互、权限与演示路径 |
+| [`docs/api.md`](docs/api.md) | 88 个接口的请求参数、响应结构与错误码 |
 | [`docs/error_spec.md`](docs/error_spec.md) | 异常分类、统一错误码、分层处理、幂等设计 |
 | [`docs/config.md`](docs/config.md) | 配置项、读取优先级、阈值默认值、密钥管理、禁止硬编码清单 |
 | [`docs/部署说明-docker.md`](docs/部署说明-docker.md) | Docker Compose 部署 Flask+MySQL：步骤、环境变量覆盖机制、安全提示 |
@@ -147,6 +163,7 @@ cold-chain-trace-system/
 | [`docs/答辩讲稿.md`](docs/答辩讲稿.md) | 答辩讲稿与六步演示路径 |
 | [`docs/代码评审规范.md`](docs/代码评审规范.md) | 代码评审机制总纲（时机、角色、缺陷分级、通过标准） |
 | [`docs/移动端设计说明.md`](docs/移动端设计说明.md) | UniApp 质检员移动端设计（7 页面、路线 A 深度功能） |
+| [`docs/桌面与安卓应用打包说明.md`](docs/桌面与安卓应用打包说明.md) | Windows 桌面端 exe 与安卓 UniApp 质检员端 APK：使用说明、重新构建方法、验证记录与限制 |
 | [`review/README.md`](review/README.md) | 评审规范目录索引与按需加载指南（L1～L4 分颗粒度） |
 | [`security-scan-report.md`](security-scan-report.md) | 安全扫描报告：SAST / SCA / 密钥扫描 / 提示词注入四项静态结果 |
 | [`skills/SKILL.md`](skills/SKILL.md) | 自编 skill：文档同步校验开发指引（9 步可执行流程） |
@@ -191,6 +208,29 @@ python simulator/simulate_env.py
 - `db/schema.sql` 采用删表重建方式，**执行前确认连接的是演示库**
 - 仿真固定种子 `seed=20261201`，同一配置下生成数据可复现
 
+### 5.4 桌面端与安卓端应用（可直接打开页面）
+
+仓库提供两个可直接运行的客户端产物，详细说明与重新构建方式见 [`docs/桌面与安卓应用打包说明.md`](docs/桌面与安卓应用打包说明.md)：
+
+| 平台 | 产物 | 使用方式 |
+| --- | --- | --- |
+| Windows 电脑端 | `release/windows/ColdTrace.exe`（约 27MB） | 双击即用、无配置向导：启动器自动拉起本机 MySQL 私有演示实例并建库建表（`cold_chain_demo`，20 张表），随后直接打开 Web 登录页 `http://127.0.0.1:5000/login`（账号登录 / 企业注册 / 员工邀请码注册 / 游客预览）；演示账号 `admin / admin`、`operator01 / operator01`、`inspector01 / inspector01` |
+| 安卓端 | `release/android/ColdTrace.apk`（约 4.4MB） | **UniApp 质检员端**：启动直接进入登录页（服务器地址 + 账号密码 + 企业注册 / 员工邀请码注册入口）；登录后进入批次查询、告警查看、质检（照片上传/离线补传）、溯源、阈值、温湿度曲线；仅对接 Flask 后端接口 `http://<电脑局域网IP>:5000`，不含离线演示/桌面壳模式选择页 |
+
+重新构建命令：
+
+```bash
+# Windows 桌面端（依赖 desktop/requirements-build.txt 中的 pyinstaller==6.16.0 与 requirements.txt 中的 cryptography==43.0.3）
+cold_chain/venv/Scripts/python.exe desktop/build_windows.py
+release/windows/ColdTrace.exe --self-test
+release/windows/ColdTrace.exe --auto-test
+
+# 安卓端（需 Node 20+ / JDK17 / Android SDK 34；先完成 android-app 与 android-app/uniapp-build 的 npm install）
+python android-app/tools/build_web.py                       # 同步 uniapp/ → 编译 UniApp H5 → android-app/www
+cd android-app && NODE_OPTIONS="" npx cap sync android
+cd android && ./gradlew assembleDebug
+```
+
 ---
 
 ## 6. 当前状态与待办
@@ -199,11 +239,11 @@ python simulator/simulate_env.py
 | --- | --- |
 | RePPIT 文档（research / proposal / plan / test） | 已完成 |
 | 软件工程正式报告与配套规范文档 | 已完成 |
-| 数据库建表 SQL（18 张表，含设备台账、FR-18 字典/配置表、FR-19 网关访问日志表、FR-21 质检照片表与 FR-22 维保工单表） | 已完成 |
+| 数据库建表 SQL（20 张表，含设备台账、FR-18 字典/配置表、FR-19 网关访问日志表、FR-21 质检照片表、FR-22 维保工单表与 FR-23 企业/邀请码表） | 已完成 |
 | 后端分层骨架与核心业务规则 | 已完成 |
 | 温湿度仿真脚本 | 已完成 |
 | Web 前端页面（Bootstrap + ECharts） | 已完成（含批次生命周期看板 P12、通用表格增强工具：本地排序/搜索/CSV 导出） |
-| 自动化 pytest 用例 | 已完成（834 项，含 50 接口集成测试 72 项、统计报表 19 项、审计分析 22 项、通知增强 23 项、字典配置 23 项、API 网关 23 项、属性测试 9 项、溯源报告 12 项、指标埋点 11 项、结构化日志 11 项、数据迁移 10 项、部署配置 10 项、扫码批次查询 9 项、质检照片上传 15 项、维保工单 24 项），方案见 [`docs/test.md`](docs/test.md) |
+| 自动化 pytest 用例 | 已完成（883 项，含 50 接口集成测试 72 项、统计报表 19 项、审计分析 22 项、通知增强 23 项、字典配置 23 项、API 网关 23 项、属性测试 9 项、溯源报告 12 项、指标埋点 11 项、结构化日志 11 项、数据迁移 10 项、部署配置 10 项、扫码批次查询 9 项、质检照片上传 15 项、维保工单 24 项、企业多租户/邀请码/个人中心 49 项），方案见 [`docs/test.md`](docs/test.md) |
 | 前端工具单测 | 已完成（57 例，`npm run test:web`，Node 内置 node:test，无额外依赖）：表格增强 10 + 扫码解析 11 + 离线队列状态机 17 + 离线存储调度 14 + 质检照片 5 |
 | 接口性能压测脚本 | 已完成（`loadtest/locustfile.py`，Locust，真实 Flask+MySQL，只读为主、告警确认默认关闭；脚本与说明见 `loadtest/README.md`） |
 

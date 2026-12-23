@@ -1,5 +1,6 @@
 """站内通知数据访问：所有查询与更新都以 user_id 限定归属，防止越权读取他人通知。"""
 
+from common.tenant import get_current_enterprise_id, tenant_insert
 from model.db import execute_query, execute_update
 
 _COLUMNS = (
@@ -18,10 +19,14 @@ def insert_notifications(rows):
         return insert_notifications_v2(rows)
     count = 0
     for row in rows:
+        col_sql, ph_sql, extra = tenant_insert()
         count += execute_update(
             "INSERT INTO t_notification "
-            "(user_id, username, alarm_id, batch_no, title, content, is_read) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+            "(user_id, username, alarm_id, batch_no, title, content, is_read"
+            + col_sql
+            + ") VALUES (%s, %s, %s, %s, %s, %s, %s"
+            + ph_sql
+            + ")",
             (
                 row["user_id"],
                 row["username"],
@@ -30,7 +35,8 @@ def insert_notifications(rows):
                 row["title"],
                 row["content"],
                 row["is_read"],
-            ),
+            )
+            + tuple(extra),
         )
     return count
 
@@ -42,6 +48,10 @@ def _build_where(user_id, filters):
     if filters and filters.get("is_read") not in (None, ""):
         clauses.append("is_read = %s")
         params.append(int(filters["is_read"]))
+    enterprise_id = get_current_enterprise_id()
+    if enterprise_id is not None:
+        clauses.append("(enterprise_id = %s OR enterprise_id IS NULL)")
+        params.append(enterprise_id)
     return " WHERE " + " AND ".join(clauses), params
 
 
@@ -124,6 +134,10 @@ def _build_where_v2(user_id, filters):
     if filters and filters.get("priority"):
         clauses.append("priority = %s")
         params.append(filters["priority"])
+    enterprise_id = get_current_enterprise_id()
+    if enterprise_id is not None:
+        clauses.append("(enterprise_id = %s OR enterprise_id IS NULL)")
+        params.append(enterprise_id)
     return " WHERE " + " AND ".join(clauses), params
 
 
@@ -195,11 +209,12 @@ def insert_notifications_v2(rows):
     """
     count = 0
     for row in rows:
+        col_sql, ph_sql, extra = tenant_insert()
         count += execute_update(
             "INSERT INTO t_notification "
             "(user_id, username, alarm_id, batch_no, title, content, is_read, "
-            "category, priority) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            "category, priority" + col_sql + ") "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s" + ph_sql + ")",
             (
                 row["user_id"],
                 row["username"],
@@ -210,6 +225,7 @@ def insert_notifications_v2(rows):
                 row["is_read"],
                 row.get("category", "alarm"),
                 row.get("priority", "normal"),
-            ),
+            )
+            + tuple(extra),
         )
     return count

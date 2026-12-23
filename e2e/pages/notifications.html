@@ -3,52 +3,70 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>站内通知 - 冷链溯源监测系统</title>
+  <title>站内通知 - ColdTrace</title>
   <link rel="stylesheet" href="/static/vendor/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/static/vendor/coldtrace-theme/css/font-awesome.css">
+  <link rel="stylesheet" href="/static/vendor/coldtrace-theme/css/coldtrace-theme.css">
   <link rel="stylesheet" href="/static/css/app.css">
 </head>
-<body class="app-body">
+<body class="ct-app-body">
 
-<header class="app-topbar">
-  <div class="app-topbar-brand">冷链两段溯源监测系统</div>
-  <div class="app-topbar-right">
-    <a class="app-bell" href="/notifications" aria-label="站内通知" data-roles="all">
-      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
-        <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-      </svg>
-      <span class="app-bell-badge d-none" id="notify-badge">0</span>
-    </a>
-    <span class="app-user" id="current-user">-</span>
-    <button class="btn btn-sm btn-outline-light" type="button" id="logout-btn">退出登录</button>
+<div class="main-content">
+  <!-- 左侧导航：仅保留 ColdTrace 平台自身的 16 个业务入口，保留 app-nav-link 供原有 JS 高亮 -->
+  <div class="ct-sidebar" role="navigation" aria-label="主导航">
+    <ul class="ct-side-menu" id="side-menu">
+      <li><a class="app-nav-link" href="/dashboard" data-roles="all"><i class="fa fa-dashboard ct-nav-icon"></i>生命周期看板</a></li>
+      <li><a class="app-nav-link" href="/batches" data-roles="all"><i class="fa fa-archive ct-nav-icon"></i>批次管理</a></li>
+      <li><a class="app-nav-link" href="/monitor" data-roles="all"><i class="fa fa-bar-chart ct-nav-icon"></i>温湿度看板</a></li>
+      <li><a class="app-nav-link" href="/alarms" data-roles="all"><i class="fa fa-bell ct-nav-icon"></i>告警管理</a></li>
+      <li><a class="app-nav-link" href="/trace" data-roles="all"><i class="fa fa-search ct-nav-icon"></i>溯源查询</a></li>
+      <li><a class="app-nav-link" href="/routes" data-roles="all"><i class="fa fa-truck ct-nav-icon"></i>运输路线</a></li>
+      <li><a class="app-nav-link" href="/quality" data-roles="inspector,admin"><i class="fa fa-check-square-o ct-nav-icon"></i>质检管理</a></li>
+      <li><a class="app-nav-link" href="/accounts" data-roles="admin"><i class="fa fa-list ct-nav-icon"></i>账号与日志</a></li>
+      <li><a class="app-nav-link" href="/archives" data-roles="admin"><i class="fa fa-book ct-nav-icon"></i>基础档案</a></li>
+      <li><a class="app-nav-link" href="/thresholds" data-roles="admin"><i class="fa fa-cogs ct-nav-icon"></i>阈值模板</a></li>
+      <li><a class="app-nav-link" href="/equipment" data-roles="all"><i class="fa fa-desktop ct-nav-icon"></i>设备台账</a></li>
+      <li><a class="app-nav-link" href="/maintenance" data-roles="admin,operator"><i class="fa fa-wrench ct-nav-icon"></i>维保工单</a></li>
+      <li><a class="app-nav-link" href="/statistics" data-roles="all"><i class="fa fa-bar-chart ct-nav-icon"></i>统计报表</a></li>
+      <li><a class="app-nav-link" href="/audit" data-roles="admin"><i class="fa fa-shield ct-nav-icon"></i>审计分析</a></li>
+      <li><a class="app-nav-link" href="/dictionary" data-roles="all"><i class="fa fa-folder-open ct-nav-icon"></i>数据字典</a></li>
+      <li><a class="app-nav-link" href="/gateway" data-roles="admin"><i class="fa fa-exchange ct-nav-icon"></i>API 网关</a></li>
+      <li><a class="app-nav-link" href="/invites" data-roles="enterprise_admin"><i class="fa fa-ticket ct-nav-icon"></i>邀请码与成员</a></li>
+      <li><a class="app-nav-link" href="/profile" data-roles="all"><i class="fa fa-user ct-nav-icon"></i>个人中心</a></li>
+    </ul>
   </div>
-</header>
-<div class="app-shell">
-  <nav class="app-sidebar" id="app-sidebar" aria-label="主导航">
-    <a class="app-nav-link" href="/dashboard" data-roles="all">生命周期看板</a>
-    <a class="app-nav-link" href="/batches" data-roles="all">批次管理</a>
-    <a class="app-nav-link" href="/monitor" data-roles="all">温湿度看板</a>
-    <a class="app-nav-link" href="/alarms" data-roles="all">告警管理</a>
-    <a class="app-nav-link" href="/trace" data-roles="all">溯源查询</a>
-    <a class="app-nav-link" href="/routes" data-roles="all">运输路线</a>
-    <a class="app-nav-link" href="/quality" data-roles="inspector,admin">质检管理</a>
-    <a class="app-nav-link" href="/accounts" data-roles="admin">账号与日志</a>
-    <a class="app-nav-link" href="/archives" data-roles="admin">基础档案</a>
-    <a class="app-nav-link" href="/thresholds" data-roles="admin">阈值模板</a>
-    <a class="app-nav-link" href="/equipment" data-roles="all">设备台账</a>
-    <a class="app-nav-link" href="/maintenance" data-roles="admin,operator">维保工单</a>
-    <a class="app-nav-link" href="/statistics" data-roles="all">统计报表</a>
-    <a class="app-nav-link" href="/audit" data-roles="admin">审计分析</a>
-    <a class="app-nav-link" href="/dictionary" data-roles="all">数据字典</a>
-    <a class="app-nav-link" href="/gateway" data-roles="admin">API 网关</a>
-  </nav>
-  <main class="app-content">
+  <!-- 顶部导航：平台品牌 + 站内通知铃铛 + 当前用户 + 退出登录 -->
+  <header class="ct-header">
+    <div class="ct-brand">
+      <a href="/dashboard">
+        <h1>ColdTrace</h1>
+        <span>冷链两段溯源监测</span>
+      </a>
+    </div>
+    <div class="ct-header-right">
+      <ul class="ct-header-tools">
+        <li>
+          <a class="app-bell" href="/notifications" aria-label="站内通知" data-roles="all">
+            <i class="fa fa-bell"></i>
+            <span class="app-bell-badge d-none" id="notify-badge">0</span>
+          </a>
+        </li>
+      </ul>
+      <div class="ct-user-area">
+        <span class="app-user" id="current-user">-</span>
+        <button class="btn btn-sm btn-outline-light" type="button" id="logout-btn">退出登录</button>
+      </div>
+    </div>
+  </header>
+  <!-- 页面内容容器：原有业务页面内容原样嵌入 -->
+  <main class="ct-main" id="page-wrapper">
     <nav aria-label="面包屑">
       <ol class="breadcrumb">
         <li class="breadcrumb-item active" aria-current="page">站内通知</li>
       </ol>
     </nav>
     
+<div class="ct-page">
 {# FR-16 增强：统计卡片 + 分类/优先级筛选 + 一键已读；原筛选与标记已读保留 #}
 <div class="row g-3 mb-3" id="notify-stats">
   <div class="col-md-3">
@@ -142,6 +160,7 @@
     </div>
     <div class="d-flex justify-content-end" id="pagination"></div>
   </div>
+</div>
 </div>
 
   </main>

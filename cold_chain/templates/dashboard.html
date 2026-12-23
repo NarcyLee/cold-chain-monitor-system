@@ -1,7 +1,8 @@
 {% extends "layout.html" %}
-{% block title %}生命周期看板 - 冷链溯源监测系统{% endblock %}
+{% block title %}生命周期看板 - ColdTrace{% endblock %}
 {% block page_name %}生命周期看板{% endblock %}
 {% block content %}
+<div class="ct-page">
 {# 状态分布统计卡片：三态数量与总数由看板汇总接口填充，全角色只读 #}
 <div class="row g-3 mb-3" id="summary-cards">
   <div class="col-md-3">
@@ -119,6 +120,7 @@
       </div>
     </div>
   </div>
+</div>
 </div>
 {% endblock %}
 {% block page_scripts %}

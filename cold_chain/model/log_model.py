@@ -1,5 +1,6 @@
 """操作日志数据访问：只追加不删除，支持参数化筛选与时间倒序分页。"""
 
+from common.tenant import get_current_enterprise_id, tenant_insert
 from model.db import execute_query, execute_update
 
 
@@ -8,7 +9,10 @@ def _build_where(filters):
     clauses = []
     params = []
     if not filters:
-        return "", params
+        enterprise_id = get_current_enterprise_id()
+        if enterprise_id is None:
+            return "", params
+        return " WHERE enterprise_id = %s", [enterprise_id]
     if filters.get("operator"):
         clauses.append("operator LIKE %s")
         params.append("%" + str(filters["operator"]) + "%")
@@ -24,16 +28,24 @@ def _build_where(filters):
     if filters.get("end_time"):
         clauses.append("created_at <= %s")
         params.append(filters["end_time"])
+    enterprise_id = get_current_enterprise_id()
+    if enterprise_id is not None:
+        clauses.append("(enterprise_id = %s OR enterprise_id IS NULL)")
+        params.append(enterprise_id)
     where = " WHERE " + " AND ".join(clauses) if clauses else ""
     return where, params
 
 
 def insert_log(operator, operation_type, content, ip):
     """写入操作日志，记录操作人、时间、类型、内容、IP。"""
+    col_sql, ph_sql, extra = tenant_insert()
     return execute_update(
-        "INSERT INTO t_operation_log (operator, operation_type, content, ip) "
-        "VALUES (%s, %s, %s, %s)",
-        (operator, operation_type, content, ip),
+        "INSERT INTO t_operation_log (operator, operation_type, content, ip"
+        + col_sql
+        + ") VALUES (%s, %s, %s, %s"
+        + ph_sql
+        + ")",
+        (operator, operation_type, content, ip) + tuple(extra),
     )
 
 

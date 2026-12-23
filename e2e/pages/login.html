@@ -3,30 +3,43 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>登录 - 冷链两段溯源监测系统</title>
+  <title>登录 - ColdTrace</title>
   <link rel="stylesheet" href="/static/vendor/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/static/vendor/coldtrace-theme/css/font-awesome.css">
+  <link rel="stylesheet" href="/static/vendor/coldtrace-theme/css/coldtrace-theme.css">
   <link rel="stylesheet" href="/static/css/app.css">
 </head>
-<body class="login-body">
+<body class="ct-login-body">
 
-<div class="card login-card shadow">
-  <div class="card-body p-4">
-    <h1 class="h4 mb-1 text-center">冷链两段溯源监测系统</h1>
-    <p class="text-muted text-center mb-4">Web 管理端登录</p>
+<div class="ct-login-card">
+  <div class="ct-login-head">
+    <h4>ColdTrace</h4>
+    <p>冷链两段溯源监测系统 · Web 管理端登录</p>
+  </div>
+  <div class="ct-login-form">
     <form id="login-form" novalidate>
       <div class="mb-3">
         <label class="form-label" for="username">账号</label>
-        <input class="form-control" id="username" name="username"
-               autocomplete="username" required>
+        <input class="form-control ct-input-user" id="username" name="username" type="text"
+               autocomplete="username" placeholder="请输入账号" required>
       </div>
       <div class="mb-3">
         <label class="form-label" for="password">密码</label>
-        <input class="form-control" id="password" name="password" type="password"
-               autocomplete="current-password" required>
+        <input class="form-control ct-input-lock" id="password" name="password" type="password"
+               autocomplete="current-password" placeholder="请输入密码" required>
       </div>
       <div class="alert alert-danger py-2 d-none" id="login-error" role="alert"></div>
-      <button class="btn btn-primary w-100" type="submit" id="login-submit">登录</button>
+      <button class="btn btn-primary w-100" type="submit" id="login-submit">登 录</button>
     </form>
+    <p class="text-center mt-3 mb-0 small">
+      <a href="/enterprise-register">企业注册</a>
+      <span class="text-muted mx-1">|</span>
+      <a href="/employee-register">员工邀请码注册</a>
+    </p>
+    <div class="d-grid mt-3">
+      <a class="btn btn-outline-primary" id="guest-preview-link"
+         href="/static/guest-preview.html" target="_blank" rel="noopener">游客预览（只读示例数据）</a>
+    </div>
   </div>
 </div>
 

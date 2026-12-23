@@ -19,7 +19,8 @@
 - 例外（已人工确认授权）：FR-17 站内通知中心增强为授权增值模块，在 t_notification 末尾追加 category/priority/read_at 三字段（原 9 字段定义不变），新增 3 个接口（57 v2 列表、58 统计、59 一键已读），告警推送归类 alarm/high，通知不支持物理删除、仅标记已读；P10 页面增强。
 - 例外（已人工确认授权）：FR-18 数据字典与参数配置为授权增值模块，新建 t_data_dict/t_system_config 两张表（不改已有表），字典仅术语展示、参数仅展示与维护，均不接入业务判定逻辑，不改变业务规则与既有业务接口；新增 7 个接口（60～66）与 P16 页面。FR-19 API 网关层为授权增值模块，是请求进入业务蓝图之前的统一前置拦截层（请求追踪/IP 黑名单/全局限流/请求体大小/安全响应头/访问日志），不改动任何现有业务接口与蓝图路由、fail-open 不阻断业务；新增管理接口 67～68（仅管理员只读）、P17 页面与 t_gateway_access_log 表。FR-20 全链路溯源报告 PDF（路线 C）为新增导出能力，复用现有 18 张表不建新表、不改动接口 43 质检报告，新增接口 69（管理员+操作员可导出，质检员 1003）与溯源页导出按钮。
 - 例外（已人工确认授权）：FR-22 校准提醒与设备维保工单为授权增值模块，承接 FR-14 设备台账与 FR-17 站内通知能力，新增独立维保工单表 `t_maintenance_order`（与 `t_equipment.maintenance_record` 维保摘要字段明确区分、互不覆盖），保留接口 48 `calibration_due` 到期逻辑不改动；新增 5 个接口（73～77）、错误码 7003～7005 与 P18 页面，管理员增改工单/推送提醒、操作员只读查看；维保完成时联动回写设备校准信息并清除逾期标记，校准到期前按（接收人+标题+内容）去重推送 system/high 站内通知；不改变批次三态、滞环判定与质检备注强制规则。
-- 后端分层代码、77 个 HTTP 接口（原 50 个含看板接口 40～42、质检报告 PDF 接口 43、设备台账接口 44～50；授权新增统计报表 51～53、审计分析 54～56、通知增强 57～59、字典与配置 60～66、API 网关管理 67～68、全链路溯源报告 PDF 69、路线 A 扫码批次查询 70、质检照片上传 71～72、维保工单 73～77）、18 张数据表建表脚本（原 13 张 + FR-18 新增 t_data_dict/t_system_config + FR-19 新增 t_gateway_access_log，FR-21 新增 t_quality_photo，FR-22 新增 t_maintenance_order，含设备台账 t_equipment）。
+- 后端分层代码、88 个 HTTP 接口（原 50 个含看板接口 40～42、质检报告 PDF 接口 43、设备台账接口 44～50；授权新增统计报表 51～53、审计分析 54～56、通知增强 57～59、字典与配置 60～66、API 网关管理 67～68、全链路溯源报告 PDF 69、路线 A 扫码批次查询 70、质检照片上传 71～72、维保工单 73～77、企业多租户/邀请码/个人中心 78～88）、20 张数据表建表脚本（原 13 张 + FR-18 新增 t_data_dict/t_system_config + FR-19 新增 t_gateway_access_log，FR-21 新增 t_quality_photo，FR-22 新增 t_maintenance_order，FR-23 新增 t_enterprise/t_enterprise_invite，含设备台账 t_equipment）。
+- 例外（已人工确认授权）：FR-23 企业注册 + 邀请码员工注册 + 个人中心为多租户模块。新增 t_enterprise/t_enterprise_invite 两张表与错误码 9101～9110；t_user 增加 enterprise_id/nickname/avatar，全部业务表增加 enterprise_id；新增企业超级管理员角色 enterprise_admin（仅属一个企业，管理本企业成员与邀请码）；登录用户 enterprise_id 非空时业务查询/列表/详情/更新自动追加租户过滤，历史老账号 enterprise_id 为空保持兼容；新增 11 个接口（78～88）与 P19～P22 页面；保留批次三态、滞环判定、质检备注强制规则与原有错误码语义，原有 834 条 pytest 基线全部通过。
 - 独立温湿度仿真脚本（固定随机种子、按需运行、不驻留）。
 - 工程化配套：精确版本依赖、虚拟环境、一键初始化、配置抽离、静态校验。
 - UniApp 质检员移动端已完成代码开发（Vue3），详见 `docs/移动端设计说明.md`；不含真机打包。路线 A（UniApp 质检端深度功能）新增：扫码质检（复用接口 70 精确查询批次）、离线缓存（队列状态机：本地缓存/重试/冲突提示/联网补传，复用现有 `POST /api/quality-checks`，不新增后端接口与表）、照片上传（接口 71 上传 inspector / 72 查询 inspector+admin，新增 t_quality_photo 表与错误码 5006～5008，类型白名单/大小上限/安全文件名/uuid 落盘）。扫码解析纯函数 `uniapp/utils/scan.js`、离线队列状态机 `uniapp/utils/offline-queue.js`、存储调度层 `uniapp/utils/offline-store.js`、照片工具 `uniapp/utils/photo.js` 分别由 `web-tests/scan-quality.test.js`（11 例）、`web-tests/offline-queue.test.js`（17 例）、`web-tests/offline-store.test.js`（14 例）、`web-tests/photo.test.js`（5 例）覆盖。
@@ -57,6 +58,10 @@
 | `npm run test:web` | 前端工具单元测试（Node 内置 node:test，无需额外依赖，57 例）：用 vm 加载 `table-enhance.js` 验证 CSV 转义/排序/过滤/导出纯函数，加载 `scan.js` 验证扫码解析，加载 `offline-queue.js`/`offline-store.js` 验证离线队列状态机与补传调度，加载 `photo.js` 验证照片表单构造与 URL 拼装 | 仓库根目录 |
 | `locust -f loadtest/locustfile.py --host http://127.0.0.1:5000` | 接口性能压测（真实 Flask+MySQL）：只读查询为主、告警确认写操作默认关闭；依赖见 `loadtest/requirements-loadtest.txt`，运行说明见 `loadtest/README.md` | 仓库根目录 |
 | `curl http://127.0.0.1:5000/metrics` | Prometheus 指标端点（运维可观测，非 /api 业务接口）：请求量/耗时/进行中/业务错误四类指标 | 仓库根目录 |
+| `python desktop/build_windows.py` | 构建 Windows 桌面端单文件 `release/windows/ColdTrace.exe`（需 venv 安装 `desktop/requirements-build.txt`）；`ColdTrace.exe --self-test` 自检 | 仓库根目录 |
+| `python android-app/tools/build_web.py` | 同步 `uniapp/` 质检员端源码并由 Vite 编译 UniApp H5 输出到 `android-app/www/`（需先安装 `android-app/uniapp-build` 依赖，不改业务源码） | 仓库根目录 |
+| `cd android-app && NODE_OPTIONS="" npx cap sync android` | 同步 www 到 Capacitor Android 工程（需 `npm install`；精确版本 Capacitor 6.2.4） | `android-app/` |
+| `cd android && ./gradlew assembleDebug --no-daemon` | 构建安卓 Debug APK（需 JDK17 + Android SDK platform 34/build-tools 34.0.0；产物复制到 `release/android/ColdTrace.apk`） | `android-app/android/` |
 
 > 一键汇总校验脚本 `check_all.py` 已提供：运行 `python check_all.py` 一次跑完全部门禁；支持 `--only` / `--skip` / `--list` / `--no-color` 便于答辩演示。覆盖率统计范围与排除规则见 `pyproject.toml` 的 `[tool.coverage.*]`。静态校验规则见根目录 `pyproject.toml`。
 >
@@ -66,7 +71,9 @@
 >
 > 压测支撑（无需授权）：`loadtest/` 为独立 Locust 压测目录，目标为真实本地 Flask 服务 + MySQL，不改动业务代码/数据表/77 接口。场景以只读查询为主（看板、告警、温湿度、统计、溯源等），告警确认为唯一写操作且默认关闭（`LOCUST_ENABLE_ALARM_CONFIRM`），登录仅在虚拟用户启动时执行一次。压测前须调大 `config.ini` 的 `login_max_attempts`（大于并发用户数），否则登录被 1006 限流。依赖精确版本 `locust==2.32.10`，详见 `loadtest/README.md`。
 >
-> 评审与安全材料：`review/` 为分颗粒度、可按需加载的评审规范目录（`README.md` 索引、`project-review-spec.md` 项目评审规范、`code-review.md` 代码评审清单、`doc-consistency-checklist.md` 文档一致性清单、`security-review-checklist.md` 安全评审清单）；根目录 `security-scan-report.md` 为四项静态安全扫描结果（SAST / SCA / 密钥扫描 / 提示词注入）。当前基线：19 业务蓝图、77 接口、18 表、18 页面、834 项 pytest、覆盖率 89.11%。
+> 评审与安全材料：`review/` 为分颗粒度、可按需加载的评审规范目录（`README.md` 索引、`project-review-spec.md` 项目评审规范、`code-review.md` 代码评审清单、`doc-consistency-checklist.md` 文档一致性清单、`security-review-checklist.md` 安全评审清单）；根目录 `security-scan-report.md` 为四项静态安全扫描结果（SAST / SCA / 密钥扫描 / 提示词注入）。当前基线：21 业务蓝图、88 接口、20 表、22 页面、883 项 pytest、覆盖率 89.11%。
+>
+> 应用打包层（不改业务规则与接口）：`desktop/` 为 Windows 桌面端启动器与 PyInstaller 构建脚本（单文件 exe 内嵌 Flask 与模板/静态资源；无配置向导，首次双击自动用本机 MySQL 创建私有演示实例、自动建库建表并预置种子数据，随后直接打开 `/login`；登录页含账号登录、企业注册、员工邀请码注册与游客预览静态入口；后台控制台用于重置演示库与退出，不依赖 tkinter）；`android-app/` 为 **UniApp 质检员端 H5（`uniapp/` 源码经 `uniapp-build` 编译）+ Capacitor 6.2.4 外壳**，App 启动直接进入 UniApp 登录页（服务器地址 + 账号登录 + 企业注册/员工邀请码注册入口），登录后进入批次/告警/质检（照片上传、离线补传）/溯源/阈值/温湿度曲线，仅对接 Flask 后端接口，已移除离线演示/连接桌面服务模式选择页与离线 Mock；启用 CapacitorHttp 原生桥避免改动后端 CORS，Manifest 允许局域网明文 HTTP；产物位于 `release/`（已 gitignore）。详见 `docs/桌面与安卓应用打包说明.md`。
 
 ---
 
@@ -90,7 +97,7 @@
 
 ## 5. 测试清单
 
-测试方案与用例设计见 `docs/test.md`；自动化 pytest 用例已落地于 `cold_chain/tests/`（834 项，含 `test_api_integration.py` 的 50 接口集成测试 72 项、`test_statistics.py` 统计报表 19 项、`test_audit.py` 审计分析 22 项、`test_notification_enhanced.py` 通知增强 23 项、`test_dictionary_config.py` 字典与配置 23 项、`test_gateway.py` 网关 23 项、`test_property_based.py` 属性测试 9 项、`test_trace_report.py` 溯源报告 12 项、`test_metrics.py` 指标埋点 11 项、`test_struct_logging.py` 结构化日志 11 项、`test_alembic.py` 数据迁移 10 项、`test_docker_deploy.py` 部署配置 10 项、`test_quality_photo.py` 质检照片上传 15 项、`test_maintenance.py` 维保工单 24 项）。重点覆盖：
+测试方案与用例设计见 `docs/test.md`；自动化 pytest 用例已落地于 `cold_chain/tests/`（883 项，含 `test_api_integration.py` 的 50 接口集成测试 72 项、`test_statistics.py` 统计报表 19 项、`test_audit.py` 审计分析 22 项、`test_notification_enhanced.py` 通知增强 23 项、`test_dictionary_config.py` 字典与配置 23 项、`test_gateway.py` 网关 23 项、`test_property_based.py` 属性测试 9 项、`test_trace_report.py` 溯源报告 12 项、`test_metrics.py` 指标埋点 11 项、`test_struct_logging.py` 结构化日志 11 项、`test_alembic.py` 数据迁移 10 项、`test_docker_deploy.py` 部署配置 10 项、`test_quality_photo.py` 质检照片上传 15 项、`test_maintenance.py` 维保工单 24 项、`test_tenant.py` 企业多租户/邀请码/个人中心 49 项）。重点覆盖：
 
 | 类别 | 覆盖点 |
 | --- | --- |
@@ -121,6 +128,7 @@
 | 离线缓存（路线 A-2） | UniApp 本地缓存（`cc_quality_offline_queue`）持久化质检队列，复用现有 `POST /api/quality-checks` 不新增后端接口/表；网络异常入队、联网恢复 `onNetworkStatusChange` 自动补传、冲突提示与手动重试，前端用 vm 加载 ESM 模块逐字段断言 |
 | 质检照片上传（路线 A-3） | `test_quality_photo.py` 15 项：dto 批次编号必填/check_id 可选、类型白名单（5006）、大小上限（5007）、批次不存在（3005）、安全文件名（uuid 不含原始路径）、落盘+元数据存档、查询透传、照片不存在（5008）、接口 71 上传仅 inspector / 72 查询 inspector+admin 白名单与错误映射；新增 t_quality_photo 表与错误码 5006～5008 |
 | 前端照片工具（路线 A-3） | `web-tests/photo.test.js` 5 例：表单构造、扩展名预校验（修正 `in` 对数组判索引的 bug）、photoUrl 仅取末段文件名防路径穿越；`request.js` 增 upload 封装（Bearer token + code 分流） |
+| 企业多租户/邀请码/个人中心（FR-23） | `test_tenant.py` 49 项：DTO 校验、企业注册自动建管理员（9101/2004）、邀请码生成仅绑定企业（9108）与一次性消耗（9103/9104/9105）、员工注册归属企业与目标角色、成员跨企业 9109、禁止改自身角色 2005、昵称修改、头像白名单 9106/大小 9107/uuid 安全落盘、model 租户过滤（上下文为空保持原 SQL）、check_permission 写入租户上下文与企业超级管理员 admin 级权限、路由鉴权与错误码映射；新增 2 表、11 接口、P19～P22 页面 |
 | 校准提醒与设备维保工单（FR-22） | `test_maintenance.py` 24 项：dto 必填/枚举/时间归一化（4002）、service 设备存在性（7001）、时间先后（7005）、完成联动回写设备校准信息并清除逾期、校准到期提醒复用 `list_due_for_calibration` 与站内通知（system/high、按接收人+标题+内容去重）、route 管理员增改/推送与操作员只读白名单（排除质检员）、详情不存在（7003）、7005 统一映射 422；新增 t_maintenance_order 表与错误码 7003～7005，保留接口 48 到期逻辑，不改三态/滞环/质检备注规则 |
 | 静态校验 | ruff / black / isort 检查通过；前端 ESLint / htmlhint 通过 |
 

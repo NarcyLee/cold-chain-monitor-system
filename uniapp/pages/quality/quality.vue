@@ -118,7 +118,7 @@
 </template>
 
 <script>
-import { api } from "@/utils/request.js";
+import { api, get_base_url } from "@/utils/request.js";
 import {
   batch_status_text,
   format_datetime,
@@ -213,6 +213,12 @@ export default {
       uni.navigateTo({ url: "/pages/threshold/threshold" });
     },
     async scan_batch() {
+      // #ifdef H5
+      // H5 / 安卓 WebView 打包环境无原生扫码能力，提示手动输入批次编号
+      uni.showToast({ title: "当前环境暂不支持扫码，请手动输入批次编号", icon: "none" });
+      return;
+      // #endif
+      // #ifndef H5
       // 扫码质检：调用设备扫码 → 解析批次编号 → 精确查询批次 → 填充表单。
       // 解析/归一化逻辑在 utils/scan.js，便于单测；失败仅提示，不改动已有数据。
       uni.scanCode({
@@ -244,6 +250,7 @@ export default {
           // 用户主动取消扫码不提示；其他失败给出提示
         },
       });
+      // #endif
     },
     on_result(event) {
       this.result_index = Number(event.detail.value);
@@ -400,7 +407,7 @@ export default {
       }
     },
     photo_url(filePath) {
-      return photoUrl(filePath, "");
+      return photoUrl(filePath, get_base_url());
     },
     async load() {
       try {

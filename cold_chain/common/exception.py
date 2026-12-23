@@ -56,6 +56,17 @@ HTTP_STATUS_MAP = {
     # FR-19 API 网关层
     9001: 413,
     9002: 403,
+    # FR-23 企业多租户 + 邀请码 + 个人中心模块
+    9101: 409,
+    9102: 404,
+    9103: 400,
+    9104: 400,
+    9105: 409,
+    9106: 400,
+    9107: 413,
+    9108: 403,
+    9109: 404,
+    9110: 400,
 }
 
 
@@ -421,3 +432,73 @@ class CalibrationTimeOrderError(BusinessError):
 
     def __init__(self, message="下次校准时间必须晚于维保时间"):
         super().__init__(7005, message)
+
+
+class EnterpriseNameExistsError(BusinessError):
+    """9101 企业名称已存在（409）。"""
+
+    def __init__(self, message="企业名称已存在"):
+        super().__init__(9101, message)
+
+
+class EnterpriseNotFoundError(BusinessError):
+    """9102 企业不存在（404）。"""
+
+    def __init__(self, message="企业不存在"):
+        super().__init__(9102, message)
+
+
+class InviteCodeInvalidError(BusinessError):
+    """9103 邀请码不存在或无效（400）。"""
+
+    def __init__(self, message="邀请码无效"):
+        super().__init__(9103, message)
+
+
+class InviteCodeExpiredError(BusinessError):
+    """9104 邀请码已过期（400）。"""
+
+    def __init__(self, message="邀请码已过期"):
+        super().__init__(9104, message)
+
+
+class InviteCodeUsedError(BusinessError):
+    """9105 邀请码已被使用（409）。"""
+
+    def __init__(self, message="邀请码已被使用"):
+        super().__init__(9105, message)
+
+
+class AvatarTypeError(BusinessError):
+    """9106 头像文件类型不支持（400）。"""
+
+    def __init__(self, message="头像文件类型不支持，仅允许 jpg/jpeg/png/gif/webp"):
+        super().__init__(9106, message)
+
+
+class AvatarTooLargeError(BusinessError):
+    """9107 头像文件超过大小上限（413）。"""
+
+    def __init__(self, message="头像文件过大"):
+        super().__init__(9107, message)
+
+
+class EnterpriseNotBoundError(BusinessError):
+    """9108 当前账号未归属任何企业，无法执行企业级操作（403）。"""
+
+    def __init__(self, message="当前账号未归属企业，无法执行该操作"):
+        super().__init__(9108, message)
+
+
+class EnterpriseMemberNotFoundError(BusinessError):
+    """9109 企业成员不存在或不属于当前企业（404）。"""
+
+    def __init__(self, message="企业成员不存在"):
+        super().__init__(9109, message)
+
+
+class InviteCreateError(BusinessError):
+    """9110 邀请码生成参数或目标角色非法（400）。"""
+
+    def __init__(self, message="邀请码生成参数非法"):
+        super().__init__(9110, message)

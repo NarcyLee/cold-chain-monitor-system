@@ -482,6 +482,17 @@ Web 功能深化新增通用表格增强工具 `static/js/table-enhance.js`（�
 
 新增 `cold_chain/tests/test_maintenance.py`（24 项），验证接口 73～77：分层覆盖 dto（必填/限长/枚举白名单/时间归一化与 4002 口径/筛选条件）、service（设备存在性 7001、时间先后 7005、待维保不联动、完成态新增与待维保转已完成联动回写设备校准信息、合并时间校验、校准到期提醒推送携带 system/high 分类与 alarm_id=0/batch_no 占位、按接收人+标题+内容去重、无到期设备推送 0 条）、route（列表放行管理员+操作员且排除质检员、新增/修改/推送仅管理员、days_ahead 透传、详情不存在 7003、7005 按统一映射返回 422）。新增 `t_maintenance_order` 表（schema.sql 落地，不新增 alembic revision）、错误码 7003～7005、页面 P18 与导航项。全程 monkeypatch model 层与日志写入，不连库、不写真文件；保留接口 48 `calibration_due` 到期逻辑，不改变批次三态、滞环判定与质检备注强制规则。
 
+## 8.13 企业多租户、邀请码与个人中心（FR-23）
+
+新增 `cold_chain/tests/test_tenant.py`（49 项），验证接口 78～88 与租户隔离：
+1. DTO：企业注册必填/电话格式、邀请码目标角色仅 operator/inspector（2006）、有效期 1~720、员工注册必须携带邀请码、成员修改白名单、昵称必填；
+2. service：企业名称唯一（9101）、注册自动生成企业超级管理员账号（角色 enterprise_admin，密码带盐哈希）、邀请码生成（需绑定企业 9108）、邀请码无效/过期/已使用（9103/9104/9105）、并发消耗 0 行（9105）、员工注册归属企业与目标角色（无邀请码 1001）、成员跨企业 9109、禁止改自身角色 2005、昵称修改、头像类型白名单（9106）/大小上限（9107）/uuid 安全落盘/默认头像；
+3. model：租户上下文非空时批次、告警、质检、设备、维保工单、路线、通知、用户、统计查询与更新自动追加 `enterprise_id` 过滤，插入自动携带企业归属；上下文为空（历史老账号）SQL 与改造前一致；
+4. 权限：check_permission 认证通过写入租户上下文（老账号为空），企业超级管理员在含 ROLE_ADMIN 的准入接口放行且不自动获得质检员专属权限；
+5. route：企业注册/员工注册公开访问，企业信息/邀请码/成员管理仅 enterprise_admin，个人中心始终操作 token 对应用户本人，错误码按统一映射返回（如企业重复 409/9101）。
+
+新增 `t_enterprise`、`t_enterprise_invite` 两张表（schema.sql 共 20 张表），`t_user` 增加 `enterprise_id/nickname/avatar`，全部业务表增加 `enterprise_id` 字段与索引；错误码 9101～9110；页面 P19～P22。全程 monkeypatch 数据访问与日志，不连数据库；原有 834 条 pytest 基线全部通过（合计 883 条）。
+
 ## 9. 需求覆盖矩阵
 
 **表 13 需求到用例覆盖矩阵**
@@ -503,6 +514,7 @@ Web 功能深化新增通用表格增强工具 `static/js/table-enhance.js`（�
 | FR-13 品类阈值模板 | TC-I47～I53、TC-F10、test_threshold_service.py（15 例） |
 | FR-14 冷链设备台账 | TC-I64～I71、TC-F13、test_equipment.py（14 例）、test_trace_service.py（equipment 字段） |
 | FR-22 校准提醒与设备维保工单 | test_maintenance.py（24 例） |
+| FR-23 企业注册/邀请码/多租户/个人中心 | test_tenant.py（49 例：DTO 校验、企业注册自动建管理员、邀请码生成/无效/过期/已使用/原子消耗、员工注册归属企业与角色、跨企业成员 9109、昵称修改、头像白名单/大小/uuid 落盘、model 租户过滤与空上下文兼容、check_permission 租户上下文与企业管理员权限、路由鉴权与错误码映射） |
 | BR-01 滞环判定 | TC-U01～U11、TC-B01～B10、TC-J01～J06 |
 | BR-02 质检备注 | TC-U12～U16、TC-I41～I43、TC-F08 |
 | BR-03 角色权限 | TC-U21～U23、TC-P01～P10 |

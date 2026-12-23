@@ -15,6 +15,7 @@ from pymysql.err import MySQLError
 
 from common.constants import (
     EPSILON,
+    EQUIPMENT_STATUS_ACTIVE,
     ROLE_ADMIN,
     ROLE_INSPECTOR,
     ROLE_OPERATOR,
@@ -245,6 +246,7 @@ def seed_initial_data():
                     "zone": "冷库A区",
                     "supplier": "演示设备供应商",
                     "calibrate_cycle_days": 365,
+                    "status": EQUIPMENT_STATUS_ACTIVE,
                     "remark": "init_env 预置设备",
                     "created_by": "admin",
                 }

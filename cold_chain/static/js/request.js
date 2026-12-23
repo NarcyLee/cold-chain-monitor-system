@@ -142,6 +142,41 @@
     window.URL.revokeObjectURL(url);
   }
 
+  /**
+   * 文件上传（头像/照片）：FormData 自动带 multipart 边界，不能手动设置 Content-Type。
+   * 响应仍按统一 code 分流：0 返回 data，1002 清会话跳登录，其余抛业务错误。
+   */
+  async function upload(path, form_data) {
+    var headers = {};
+    var token = get_token();
+    if (token) {
+      headers.Authorization = "Bearer " + token;
+    }
+    var resp;
+    try {
+      resp = await window.fetch("/api" + path, {
+        method: "POST",
+        headers: headers,
+        body: form_data,
+      });
+    } catch {
+      throw { code: -1, message: "网络异常，请确认后端服务已启动" };
+    }
+    var data;
+    try {
+      data = await resp.json();
+    } catch {
+      throw { code: -1, message: "响应解析失败" };
+    }
+    if (data.code === 0) {
+      return data.data;
+    }
+    if (data.code === 1002) {
+      redirect_login();
+    }
+    throw data;
+  }
+
   window.session = {
     get_token: get_token,
     get_user: get_user,
@@ -164,5 +199,6 @@
       return request("DELETE", path, null, query);
     },
     download: download,
+    upload: upload,
   };
 })(window);

@@ -5,6 +5,7 @@
 t_maintenance_order，与 t_equipment.maintenance_record 摘要字段明确区分，互不覆盖。
 """
 
+from common.tenant import get_current_enterprise_id, tenant_clause, tenant_insert
 from model.db import execute_query, execute_update
 
 # 列表展示字段：含完整维保明细，供工单列表与弹窗编辑使用
@@ -30,7 +31,10 @@ def _build_where(filters):
     clauses = []
     params = []
     if not filters:
-        return "", params
+        enterprise_id = get_current_enterprise_id()
+        if enterprise_id is None:
+            return "", params
+        return " WHERE enterprise_id = %s", [enterprise_id]
     if filters.get("equipment_id") not in (None, ""):
         clauses.append("equipment_id = %s")
         params.append(filters["equipment_id"])
@@ -43,12 +47,20 @@ def _build_where(filters):
     if filters.get("maintainer"):
         clauses.append("maintainer LIKE %s")
         params.append("%" + str(filters["maintainer"]) + "%")
+    enterprise_id = get_current_enterprise_id()
+    if enterprise_id is not None:
+        clauses.append("enterprise_id = %s")
+        params.append(enterprise_id)
     return (" WHERE " + " AND ".join(clauses)) if clauses else "", params
 
 
 def get_order_by_id(order_id):
     """按主键查询维保工单。"""
-    rows = execute_query("SELECT * FROM t_maintenance_order WHERE id = %s", (order_id,))
+    clause, extra = tenant_clause()
+    rows = execute_query(
+        "SELECT * FROM t_maintenance_order WHERE id = %s" + clause,
+        tuple([order_id] + extra),
+    )
     return rows[0] if rows else None
 
 
@@ -77,20 +89,28 @@ def list_orders_total(filters):
 
 def list_by_equipment(equipment_id):
     """按设备主键查询全部工单，按维保时间倒序，供设备详情与联动检查。"""
+    clause, extra = tenant_clause()
     return execute_query(
-        "SELECT " + _LIST_COLUMNS + " FROM t_maintenance_order "
-        "WHERE equipment_id = %s ORDER BY maintenance_at DESC, id DESC",
-        (equipment_id,),
+        "SELECT "
+        + _LIST_COLUMNS
+        + " FROM t_maintenance_order WHERE equipment_id = %s"
+        + clause
+        + " ORDER BY maintenance_at DESC, id DESC",
+        tuple([equipment_id] + extra),
     )
 
 
 def insert_order(data):
     """新增维保工单，返回受影响行数。"""
+    col_sql, ph_sql, extra = tenant_insert()
     return execute_update(
         "INSERT INTO t_maintenance_order "
         "(equipment_id, maintenance_at, maintainer, content, result, "
-        "next_calibration_at, status, created_by) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+        "next_calibration_at, status, created_by"
+        + col_sql
+        + ") VALUES (%s, %s, %s, %s, %s, %s, %s, %s"
+        + ph_sql
+        + ")",
         (
             data["equipment_id"],
             data["maintenance_at"],
@@ -100,7 +120,8 @@ def insert_order(data):
             data["next_calibration_at"],
             data["status"],
             data.get("created_by"),
-        ),
+        )
+        + tuple(extra),
     )
 
 
@@ -115,6 +136,9 @@ def update_order(order_id, fields):
         return 0
     set_sql = ", ".join("%s = %%s" % key for key in items)
     params = list(items.values()) + [order_id]
+    clause, extra = tenant_clause()
+    params.extend(extra)
     return execute_update(
-        "UPDATE t_maintenance_order SET " + set_sql + " WHERE id = %s", tuple(params)
+        "UPDATE t_maintenance_order SET " + set_sql + " WHERE id = %s" + clause,
+        tuple(params),
     )

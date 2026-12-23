@@ -5,6 +5,7 @@
 所有查询参数化，复用 idx_batch / idx_check 索引。
 """
 
+from common.tenant import get_current_enterprise_id, tenant_clause, tenant_insert
 from model.db import execute_query, execute_update
 
 _LIST_COLUMNS = (
@@ -15,10 +16,14 @@ _LIST_COLUMNS = (
 
 def insert_photo(data):
     """存档照片元数据，返回新记录主键。"""
+    col_sql, ph_sql, extra = tenant_insert()
     return execute_update(
         "INSERT INTO t_quality_photo "
-        "(batch_no, check_id, file_name, file_path, mime_type, size_bytes, uploader) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+        "(batch_no, check_id, file_name, file_path, mime_type, size_bytes, uploader"
+        + col_sql
+        + ") VALUES (%s, %s, %s, %s, %s, %s, %s"
+        + ph_sql
+        + ")",
         (
             data["batch_no"],
             data.get("check_id"),
@@ -27,7 +32,8 @@ def insert_photo(data):
             data.get("mime_type"),
             data.get("size_bytes"),
             data["uploader"],
-        ),
+        )
+        + tuple(extra),
     )
 
 
@@ -36,13 +42,20 @@ def _build_where(filters):
     clauses = []
     params = []
     if not filters:
-        return "", params
+        enterprise_id = get_current_enterprise_id()
+        if enterprise_id is None:
+            return "", params
+        return " WHERE enterprise_id = %s", [enterprise_id]
     if filters.get("batch_no"):
         clauses.append("batch_no = %s")
         params.append(filters["batch_no"])
     if filters.get("check_id"):
         clauses.append("check_id = %s")
         params.append(filters["check_id"])
+    enterprise_id = get_current_enterprise_id()
+    if enterprise_id is not None:
+        clauses.append("enterprise_id = %s")
+        params.append(enterprise_id)
     return (" WHERE " + " AND ".join(clauses)) if clauses else "", params
 
 
@@ -71,13 +84,18 @@ def list_photos_total(filters):
 
 def get_photo_by_id(photo_id):
     """按主键查询照片元数据。"""
+    clause, extra = tenant_clause()
     rows = execute_query(
-        "SELECT " + _LIST_COLUMNS + " FROM t_quality_photo WHERE id = %s",
-        (photo_id,),
+        "SELECT " + _LIST_COLUMNS + " FROM t_quality_photo WHERE id = %s" + clause,
+        tuple([photo_id] + extra),
     )
     return rows[0] if rows else None
 
 
 def delete_photo(photo_id):
-    """按主键删除照片元数据，返回受影响行数。"""
-    return execute_update("DELETE FROM t_quality_photo WHERE id = %s", (photo_id,))
+    """按主键删除照片元数据，返回受影响行数；租户上下文非空时限定本企业数据。"""
+    clause, extra = tenant_clause()
+    return execute_update(
+        "DELETE FROM t_quality_photo WHERE id = %s" + clause,
+        tuple([photo_id] + extra),
+    )

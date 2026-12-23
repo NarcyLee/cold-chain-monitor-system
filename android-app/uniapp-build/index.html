@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>ColdTrace 冷链溯源质检员端</title>
+    <script>
+      // ColdTrace 启动诊断与兼容兜底（经典脚本，早于模块脚本执行）：
+      // 1) 为旧 WebView 补齐 globalThis；
+      // 2) 捕获脚本语法错误/运行错误/未处理 Promise 拒绝并写入控制台与页面；
+      // 3) 启动看门狗：若入口脚本未能执行（如系统 WebView 过旧不支持 ES Module），
+      //    在页面上给出可读原因与错误详情，避免真机只看到白屏。
+      (function () {
+        if (typeof window.globalThis === "undefined") {
+          window.globalThis = window;
+        }
+        var errors = [];
+        var finished = false;
+
+        function render(extra) {
+          if (finished) {
+            return;
+          }
+          var app = document.getElementById("app");
+          var container = document.createElement("div");
+          container.id = "ct-boot-error";
+          container.style.cssText =
+            "padding:16px;font-family:sans-serif;font-size:13px;line-height:1.6;color:#7a1f1f;background:#fff5f5;border:1px solid #f3c2c2;border-radius:8px;margin:16px;word-break:break-all;white-space:pre-wrap;";
+          var lines = ["ColdTrace 加载失败，请将以下信息提供给开发者：", "UA: " + navigator.userAgent];
+          if (extra) {
+            lines.push(extra);
+          }
+          if (errors.length) {
+            lines.push("错误信息：");
+            for (var i = 0; i < errors.length; i += 1) {
+              lines.push("- " + errors[i]);
+            }
+          }
+          container.textContent = lines.join("\n");
+          if (app) {
+            app.innerHTML = "";
+            app.appendChild(container);
+          } else {
+            document.body.appendChild(container);
+          }
+        }
+
+        function record(message) {
+          errors.push(message);
+          try {
+            console.error("[ColdTrace] " + message);
+          } catch (e) {
+            /* ignore */
+          }
+          render();
+        }
+
+        window.__CT_BOOT_ERRORS__ = errors;
+        window.addEventListener("error", function (event) {
+          var msg = event && event.message ? event.message : "unknown error";
+          if (event && event.filename) {
+            msg += " @ " + event.filename + ":" + event.lineno + ":" + event.colno;
+          }
+          record(msg);
+        });
+        window.addEventListener("unhandledrejection", function (event) {
+          var reason = event && event.reason ? event.reason : "unknown rejection";
+          record("unhandledrejection: " + (reason && reason.message ? reason.message : String(reason)));
+        });
+
+        // 供 Vue 启动成功后清除看门狗（入口 main.js 会设置该标记）
+        window.__CT_BOOT_OK__ = function () {
+          finished = true;
+          var box = document.getElementById("ct-boot-error");
+          if (box && box.parentNode) {
+            box.parentNode.removeChild(box);
+          }
+        };
+
+        setTimeout(function () {
+          if (finished) {
+            return;
+          }
+          var moduleOk = "noModule" in HTMLScriptElement.prototype;
+          render(
+            "页面 6 秒内未完成渲染（ES Module 支持：" +
+              (moduleOk ? "是" : "否，系统 WebView 版本过低，请升级 Android System WebView / Chrome") +
+              "）。"
+          );
+        }, 6000);
+      })();
+    </script>
+    <!--preload-links-->
+    <!--app-context-->
+  </head>
+  <body>
+    <div id="app" style="padding:40px 16px;text-align:center;color:#6b7688;font-family:sans-serif;font-size:14px;">正在加载 ColdTrace…</div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

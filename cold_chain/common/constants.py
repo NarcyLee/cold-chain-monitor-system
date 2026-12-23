@@ -24,6 +24,10 @@ TRANSFER_OUTBOUND = "outbound"
 ROLE_ADMIN = "admin"
 ROLE_OPERATOR = "operator"
 ROLE_INSPECTOR = "inspector"
+# 企业超级管理员（FR-23 多租户）：仅属于一个企业，管理本企业成员与邀请码
+ROLE_ENTERPRISE_ADMIN = "enterprise_admin"
+# 邀请码可分配的企业内角色（仅操作员 / 质检员）
+INVITE_TARGET_ROLES = (ROLE_OPERATOR, ROLE_INSPECTOR)
 
 # 用户启用状态
 STATUS_USER_ENABLED = 1

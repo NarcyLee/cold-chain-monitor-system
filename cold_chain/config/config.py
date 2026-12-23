@@ -161,6 +161,26 @@ def get_upload_config():
     }
 
 
+# 头像上传默认值（FR-23 个人中心）：目录相对项目根，单文件上限 1MB，类型白名单
+_DEFAULT_AVATAR_DIR = "uploads/avatars"
+_DEFAULT_AVATAR_MAX_BYTES = 1 * 1024 * 1024
+
+
+def get_avatar_config():
+    """头像上传配置：缺省走默认值，旧配置文件不新增键也可运行。"""
+    raw_ext = _get_optional("upload", "avatar_allowed_ext", "jpg,jpeg,png,gif,webp")
+    allowed = tuple(
+        ext.strip().lower() for ext in str(raw_ext).split(",") if ext.strip()
+    )
+    return {
+        "avatar_dir": _get_optional("upload", "avatar_dir", _DEFAULT_AVATAR_DIR),
+        "max_bytes": int(
+            _get_optional("upload", "avatar_max_bytes", _DEFAULT_AVATAR_MAX_BYTES)
+        ),
+        "allowed_ext": allowed or ("jpg", "jpeg", "png", "gif", "webp"),
+    }
+
+
 # 敏感项占位符：模板中的示例值未替换时视为未配置
 _PLACEHOLDERS = {
     "changeme",

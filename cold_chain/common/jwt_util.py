@@ -17,6 +17,7 @@ def generate_token(user):
         "user_id": user.get("id"),
         "username": user.get("username"),
         "role": user.get("role"),
+        "enterprise_id": user.get("enterprise_id"),
         "exp": datetime.utcnow() + timedelta(hours=security["token_expire_hours"]),
     }
     return jwt.encode(payload, security["token_secret"], algorithm="HS256")

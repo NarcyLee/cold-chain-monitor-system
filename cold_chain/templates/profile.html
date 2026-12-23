@@ -1,0 +1,55 @@
+{% extends "layout.html" %}
+{% block title %}个人中心 - ColdTrace{% endblock %}
+{% block page_name %}个人中心{% endblock %}
+{% block content %}
+<div class="ct-page">
+<div class="row g-3">
+  <div class="col-md-4">
+    <div class="card">
+      <div class="card-body text-center">
+        <img class="rounded-circle mb-3" id="profile-avatar" src="{{ url_for('static', filename='img/default-avatar.svg') }}"
+             alt="个人头像" width="96" height="96">
+        <h5 class="mb-1" id="profile-nickname">-</h5>
+        <div class="text-muted small" id="profile-username">-</div>
+        <div class="mt-2"><span class="badge text-bg-secondary" id="profile-role">-</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-8">
+    <div class="card mb-3">
+      <div class="card-body">
+        <h6 class="mb-3">修改昵称</h6>
+        <form class="row g-2 align-items-end" id="nickname-form">
+          <div class="col-md-8">
+            <label class="form-label" for="nickname-input">昵称</label>
+            <input class="form-control" id="nickname-input" maxlength="64" placeholder="请输入昵称">
+          </div>
+          <div class="col-md-4">
+            <button class="btn btn-primary w-100" type="submit">保存昵称</button>
+          </div>
+        </form>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-body">
+        <h6 class="mb-3">上传头像</h6>
+        <p class="text-muted small">支持 jpg / jpeg / png / gif / webp，单文件不超过 1MB；不传则使用默认头像。</p>
+        <form class="row g-2 align-items-end" id="avatar-form">
+          <div class="col-md-8">
+            <label class="form-label" for="avatar-input">选择头像文件</label>
+            <input class="form-control" id="avatar-input" type="file"
+                   accept=".jpg,.jpeg,.png,.gif,.webp,image/*">
+          </div>
+          <div class="col-md-4">
+            <button class="btn btn-primary w-100" type="submit">上传头像</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+{% endblock %}
+{% block page_scripts %}
+<script src="{{ url_for('static', filename='js/pages/profile.js') }}"></script>
+{% endblock %}

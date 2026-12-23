@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>个人中心 - ColdTrace</title>
+  <link rel="stylesheet" href="/static/vendor/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/static/vendor/coldtrace-theme/css/font-awesome.css">
+  <link rel="stylesheet" href="/static/vendor/coldtrace-theme/css/coldtrace-theme.css">
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body class="ct-app-body">
+
+<div class="main-content">
+  <!-- 左侧导航：仅保留 ColdTrace 平台自身的 16 个业务入口，保留 app-nav-link 供原有 JS 高亮 -->
+  <div class="ct-sidebar" role="navigation" aria-label="主导航">
+    <ul class="ct-side-menu" id="side-menu">
+      <li><a class="app-nav-link" href="/dashboard" data-roles="all"><i class="fa fa-dashboard ct-nav-icon"></i>生命周期看板</a></li>
+      <li><a class="app-nav-link" href="/batches" data-roles="all"><i class="fa fa-archive ct-nav-icon"></i>批次管理</a></li>
+      <li><a class="app-nav-link" href="/monitor" data-roles="all"><i class="fa fa-bar-chart ct-nav-icon"></i>温湿度看板</a></li>
+      <li><a class="app-nav-link" href="/alarms" data-roles="all"><i class="fa fa-bell ct-nav-icon"></i>告警管理</a></li>
+      <li><a class="app-nav-link" href="/trace" data-roles="all"><i class="fa fa-search ct-nav-icon"></i>溯源查询</a></li>
+      <li><a class="app-nav-link" href="/routes" data-roles="all"><i class="fa fa-truck ct-nav-icon"></i>运输路线</a></li>
+      <li><a class="app-nav-link" href="/quality" data-roles="inspector,admin"><i class="fa fa-check-square-o ct-nav-icon"></i>质检管理</a></li>
+      <li><a class="app-nav-link" href="/accounts" data-roles="admin"><i class="fa fa-list ct-nav-icon"></i>账号与日志</a></li>
+      <li><a class="app-nav-link" href="/archives" data-roles="admin"><i class="fa fa-book ct-nav-icon"></i>基础档案</a></li>
+      <li><a class="app-nav-link" href="/thresholds" data-roles="admin"><i class="fa fa-cogs ct-nav-icon"></i>阈值模板</a></li>
+      <li><a class="app-nav-link" href="/equipment" data-roles="all"><i class="fa fa-desktop ct-nav-icon"></i>设备台账</a></li>
+      <li><a class="app-nav-link" href="/maintenance" data-roles="admin,operator"><i class="fa fa-wrench ct-nav-icon"></i>维保工单</a></li>
+      <li><a class="app-nav-link" href="/statistics" data-roles="all"><i class="fa fa-bar-chart ct-nav-icon"></i>统计报表</a></li>
+      <li><a class="app-nav-link" href="/audit" data-roles="admin"><i class="fa fa-shield ct-nav-icon"></i>审计分析</a></li>
+      <li><a class="app-nav-link" href="/dictionary" data-roles="all"><i class="fa fa-folder-open ct-nav-icon"></i>数据字典</a></li>
+      <li><a class="app-nav-link" href="/gateway" data-roles="admin"><i class="fa fa-exchange ct-nav-icon"></i>API 网关</a></li>
+      <li><a class="app-nav-link" href="/invites" data-roles="enterprise_admin"><i class="fa fa-ticket ct-nav-icon"></i>邀请码与成员</a></li>
+      <li><a class="app-nav-link" href="/profile" data-roles="all"><i class="fa fa-user ct-nav-icon"></i>个人中心</a></li>
+    </ul>
+  </div>
+  <!-- 顶部导航：平台品牌 + 站内通知铃铛 + 当前用户 + 退出登录 -->
+  <header class="ct-header">
+    <div class="ct-brand">
+      <a href="/dashboard">
+        <h1>ColdTrace</h1>
+        <span>冷链两段溯源监测</span>
+      </a>
+    </div>
+    <div class="ct-header-right">
+      <ul class="ct-header-tools">
+        <li>
+          <a class="app-bell" href="/notifications" aria-label="站内通知" data-roles="all">
+            <i class="fa fa-bell"></i>
+            <span class="app-bell-badge d-none" id="notify-badge">0</span>
+          </a>
+        </li>
+      </ul>
+      <div class="ct-user-area">
+        <span class="app-user" id="current-user">-</span>
+        <button class="btn btn-sm btn-outline-light" type="button" id="logout-btn">退出登录</button>
+      </div>
+    </div>
+  </header>
+  <!-- 页面内容容器：原有业务页面内容原样嵌入 -->
+  <main class="ct-main" id="page-wrapper">
+    <nav aria-label="面包屑">
+      <ol class="breadcrumb">
+        <li class="breadcrumb-item active" aria-current="page">个人中心</li>
+      </ol>
+    </nav>
+    
+<div class="ct-page">
+<div class="row g-3">
+  <div class="col-md-4">
+    <div class="card">
+      <div class="card-body text-center">
+        <img class="rounded-circle mb-3" id="profile-avatar" src="/static/img/default-avatar.svg"
+             alt="个人头像" width="96" height="96">
+        <h5 class="mb-1" id="profile-nickname">-</h5>
+        <div class="text-muted small" id="profile-username">-</div>
+        <div class="mt-2"><span class="badge text-bg-secondary" id="profile-role">-</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-8">
+    <div class="card mb-3">
+      <div class="card-body">
+        <h6 class="mb-3">修改昵称</h6>
+        <form class="row g-2 align-items-end" id="nickname-form">
+          <div class="col-md-8">
+            <label class="form-label" for="nickname-input">昵称</label>
+            <input class="form-control" id="nickname-input" maxlength="64" placeholder="请输入昵称">
+          </div>
+          <div class="col-md-4">
+            <button class="btn btn-primary w-100" type="submit">保存昵称</button>
+          </div>
+        </form>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-body">
+        <h6 class="mb-3">上传头像</h6>
+        <p class="text-muted small">支持 jpg / jpeg / png / gif / webp，单文件不超过 1MB；不传则使用默认头像。</p>
+        <form class="row g-2 align-items-end" id="avatar-form">
+          <div class="col-md-8">
+            <label class="form-label" for="avatar-input">选择头像文件</label>
+            <input class="form-control" id="avatar-input" type="file"
+                   accept=".jpg,.jpeg,.png,.gif,.webp,image/*">
+          </div>
+          <div class="col-md-4">
+            <button class="btn btn-primary w-100" type="submit">上传头像</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+  </main>
+</div>
+
+<script src="/static/vendor/js/bootstrap.bundle.min.js"></script>
+<script src="/static/js/request.js"></script>
+<script src="/static/js/common.js"></script>
+
+<script>window.App.initLayout();</script>
+
+<script src="/static/js/pages/profile.js"></script>
+
+
+</body>
+</html>

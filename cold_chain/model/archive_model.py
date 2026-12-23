@@ -5,6 +5,7 @@ from common.constants import (
     TRANSFER_INBOUND,
     TRANSFER_OUTBOUND,
 )
+from common.tenant import get_current_enterprise_id, tenant_clause, tenant_insert
 from model.db import execute_query, execute_update
 
 COLD_COLUMNS = (
@@ -36,18 +37,26 @@ def _dynamic_update(table, archive_id, fields, allowed):
         return 0
     assignments = ", ".join(key + " = %s" for key in items)
     params = list(items.values()) + [archive_id]
+    clause, extra = tenant_clause()
+    params.extend(extra)
     return execute_update(
-        "UPDATE " + table + " SET " + assignments + " WHERE id = %s", tuple(params)
+        "UPDATE " + table + " SET " + assignments + " WHERE id = %s" + clause,
+        tuple(params),
     )
 
 
 def _paged(table, column, keyword, page, page_size, total_only=False):
     """档案分页查询或计数：按编号/车牌模糊筛选。"""
-    where = ""
+    clauses = []
     params = []
     if keyword:
-        where = " WHERE " + column + " LIKE %s"
+        clauses.append(column + " LIKE %s")
         params.append("%" + str(keyword) + "%")
+    enterprise_id = get_current_enterprise_id()
+    if enterprise_id is not None:
+        clauses.append("enterprise_id = %s")
+        params.append(enterprise_id)
+    where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
     if total_only:
         rows = execute_query(
             "SELECT COUNT(*) AS total FROM " + table + where, tuple(params)
@@ -70,7 +79,11 @@ def _paged(table, column, keyword, page, page_size, total_only=False):
 
 def get_cold_storage_by_id(archive_id):
     """按主键查询冷库档案。"""
-    rows = execute_query("SELECT * FROM t_cold_storage WHERE id = %s", (archive_id,))
+    clause, extra = tenant_clause()
+    rows = execute_query(
+        "SELECT * FROM t_cold_storage WHERE id = %s" + clause,
+        tuple([archive_id] + extra),
+    )
     return rows[0] if rows else None
 
 
@@ -94,10 +107,12 @@ def list_cold_storages_total(filters):
 
 def insert_cold_storage(data):
     """新增冷库档案。"""
+    col_sql, ph_sql, extra = tenant_insert()
     return execute_update(
         "INSERT INTO t_cold_storage (code, name, category, alarm_upper, hysteresis_lower, "
-        "humidity_upper, humidity_lower, remark) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
-        tuple(data.get(col) for col in COLD_COLUMNS),
+        "humidity_upper, humidity_lower, remark" + col_sql + ") "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s" + ph_sql + ")",
+        tuple(data.get(col) for col in COLD_COLUMNS) + tuple(extra),
     )
 
 
@@ -111,7 +126,11 @@ def update_cold_storage(archive_id, fields):
 
 def get_vehicle_by_id(vehicle_id):
     """按主键查询车辆档案。"""
-    rows = execute_query("SELECT * FROM t_vehicle WHERE id = %s", (vehicle_id,))
+    clause, extra = tenant_clause()
+    rows = execute_query(
+        "SELECT * FROM t_vehicle WHERE id = %s" + clause,
+        tuple([vehicle_id] + extra),
+    )
     return rows[0] if rows else None
 
 
@@ -135,10 +154,12 @@ def list_vehicles_total(filters):
 
 def insert_vehicle(data):
     """新增冷链车辆档案。"""
+    col_sql, ph_sql, extra = tenant_insert()
     return execute_update(
         "INSERT INTO t_vehicle (plate_no, carrier, vehicle_type, alarm_upper, hysteresis_lower, "
-        "humidity_upper, humidity_lower, remark) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
-        tuple(data.get(col) for col in VEHICLE_COLUMNS),
+        "humidity_upper, humidity_lower, remark" + col_sql + ") "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s" + ph_sql + ")",
+        tuple(data.get(col) for col in VEHICLE_COLUMNS) + tuple(extra),
     )
 
 
@@ -156,8 +177,10 @@ def get_archive_profile(batch_no):
     仓储段取冷库档案（入库记录 location 关联），
     转运段取出库绑定车辆档案（vehicle_id 关联）；均从档案表读，不硬编码。
     """
+    clause, extra = tenant_clause()
     batch_rows = execute_query(
-        "SELECT status FROM t_batch WHERE batch_no = %s", (batch_no,)
+        "SELECT status FROM t_batch WHERE batch_no = %s" + clause,
+        tuple([batch_no] + extra),
     )
     if not batch_rows:
         return None

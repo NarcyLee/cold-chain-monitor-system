@@ -14,7 +14,17 @@
 - 时间维度：t_batch.created_at / t_alarm.triggered_at / t_env_data.recorded_at
 """
 
+from common.tenant import get_current_enterprise_id
 from model.db import execute_query
+
+
+def _tenant_where(alias=""):
+    """按当前租户上下文返回追加条件与参数；无上下文返回空。"""
+    enterprise_id = get_current_enterprise_id()
+    if enterprise_id is None:
+        return "", []
+    column = "%s.enterprise_id" % alias if alias else "enterprise_id"
+    return " AND %s = %%s" % column, [enterprise_id]
 
 
 def _time_clause(column, start_time, end_time, params):
@@ -33,6 +43,9 @@ def count_batches_by_status(start_time=None, end_time=None):
     """按批次状态统计数量，返回 [{status, count}]（含三态，缺失状态由 service 补零）。"""
     params = []
     where = _time_clause("created_at", start_time, end_time, params)
+    tenant_where, tenant_params = _tenant_where()
+    where += tenant_where
+    params.extend(tenant_params)
     sql = (
         "SELECT status, COUNT(*) AS cnt FROM t_batch WHERE 1=1"
         + where
@@ -45,6 +58,9 @@ def count_batches_by_category(start_time=None, end_time=None):
     """按品类统计批次数量，返回 [{category, count}]；品类为空归入'未分类'。"""
     params = []
     where = _time_clause("created_at", start_time, end_time, params)
+    tenant_where, tenant_params = _tenant_where()
+    where += tenant_where
+    params.extend(tenant_params)
     sql = (
         "SELECT COALESCE(category, '未分类') AS category, COUNT(*) AS cnt "
         "FROM t_batch WHERE 1=1"
@@ -62,6 +78,9 @@ def count_batches_by_cold_storage(start_time=None, end_time=None):
     """
     params = []
     where = _time_clause("b.created_at", start_time, end_time, params)
+    tenant_where, tenant_params = _tenant_where("b")
+    where += tenant_where
+    params.extend(tenant_params)
     sql = (
         "SELECT COALESCE(t.location, '未登记') AS cold_storage, COUNT(*) AS cnt "
         "FROM t_batch b "
@@ -80,6 +99,9 @@ def count_alarms_by_type(start_time=None, end_time=None):
     """按告警类型统计告警数量，返回 [{alarm_type, count}]。"""
     params = []
     where = _time_clause("triggered_at", start_time, end_time, params)
+    tenant_where, tenant_params = _tenant_where()
+    where += tenant_where
+    params.extend(tenant_params)
     sql = (
         "SELECT alarm_type, COUNT(*) AS cnt FROM t_alarm WHERE 1=1"
         + where
@@ -92,6 +114,9 @@ def count_alarms_by_status(start_time=None, end_time=None):
     """按告警处理状态统计数量，返回 [{status, count}]（pending/confirmed）。"""
     params = []
     where = _time_clause("triggered_at", start_time, end_time, params)
+    tenant_where, tenant_params = _tenant_where()
+    where += tenant_where
+    params.extend(tenant_params)
     sql = (
         "SELECT status, COUNT(*) AS cnt FROM t_alarm WHERE 1=1"
         + where
@@ -104,6 +129,9 @@ def count_quality_by_result(start_time=None, end_time=None):
     """按质检结论统计数量，返回 [{result, count}]。"""
     params = []
     where = _time_clause("created_at", start_time, end_time, params)
+    tenant_where, tenant_params = _tenant_where()
+    where += tenant_where
+    params.extend(tenant_params)
     sql = (
         "SELECT result, COUNT(*) AS cnt FROM t_quality_check WHERE 1=1"
         + where
@@ -116,6 +144,13 @@ def avg_env_by_batch(start_time=None, end_time=None):
     """计算温湿度总体均值与极值，返回单行聚合结果。"""
     params = []
     where = _time_clause("recorded_at", start_time, end_time, params)
+    enterprise_id = get_current_enterprise_id()
+    if enterprise_id is not None:
+        where += (
+            " AND (enterprise_id = %s OR batch_no IN "
+            "(SELECT batch_no FROM t_batch WHERE enterprise_id = %s))"
+        )
+        params.extend([enterprise_id, enterprise_id])
     sql = (
         "SELECT AVG(temperature) AS avg_temp, AVG(humidity) AS avg_humidity, "
         "MAX(temperature) AS max_temp, MIN(temperature) AS min_temp, "
@@ -129,6 +164,9 @@ def count_daily_trend(start_time=None, end_time=None):
     """按日统计批次新建数，返回 [{day, count}]，用于趋势图。"""
     params = []
     where = _time_clause("created_at", start_time, end_time, params)
+    tenant_where, tenant_params = _tenant_where()
+    where += tenant_where
+    params.extend(tenant_params)
     sql = (
         "SELECT DATE_FORMAT(created_at, '%%Y-%%m-%%d') AS day, COUNT(*) AS cnt "
         "FROM t_batch WHERE 1=1" + where + " "

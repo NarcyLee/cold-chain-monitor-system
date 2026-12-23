@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}员工注册 - ColdTrace{% endblock %}
+{% block body_class %}ct-login-body{% endblock %}
+{% block body %}
+<div class="ct-login-card">
+  <div class="ct-login-head">
+    <h4>ColdTrace</h4>
+    <p>员工注册 · 凭企业邀请码加入对应企业</p>
+  </div>
+  <div class="ct-login-form">
+    <form id="employee-register-form" novalidate>
+      <div class="mb-3">
+        <label class="form-label" for="staff-username">账号</label>
+        <input class="form-control" id="staff-username" name="username" type="text"
+               maxlength="32" autocomplete="username" placeholder="字母开头，3~32 位" required>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="staff-password">密码</label>
+        <input class="form-control" id="staff-password" name="password" type="password"
+               maxlength="64" autocomplete="new-password" placeholder="8~64 位" required>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="invite-code">邀请码</label>
+        <input class="form-control" id="invite-code" name="invite_code" type="text"
+               maxlength="64" placeholder="请输入企业超级管理员生成的邀请码" required>
+      </div>
+      <div class="alert alert-danger py-2 d-none" id="register-error" role="alert"></div>
+      <button class="btn btn-primary w-100" type="submit" id="register-submit">注册员工账号</button>
+    </form>
+    <div class="alert alert-success d-none mt-3" id="register-result" role="status"></div>
+    <p class="text-center mt-3 mb-0 small">
+      <a href="/enterprise-register">没有邀请码？注册新企业</a>
+      <span class="text-muted mx-1">|</span>
+      <a href="/login">返回登录</a>
+    </p>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/pages/employee-register.js') }}"></script>
+{% endblock %}

@@ -1,7 +1,8 @@
 {% extends "layout.html" %}
-{% block title %}数据字典与参数配置 - 冷链溯源监测系统{% endblock %}
+{% block title %}数据字典与参数配置 - ColdTrace{% endblock %}
 {% block page_name %}数据字典与参数配置{% endblock %}
 {% block content %}
+<div class="ct-page">
 {# FR-18：数据字典与参数配置，查询全员只读，维护仅管理员可见且由后端强制拦截 #}
 <ul class="nav nav-tabs mb-3" id="dict-tab-bar">
   <li class="nav-item"><button class="nav-link active" type="button" data-tab="dict">数据字典</button></li>
@@ -125,7 +126,8 @@
     </div>
   </div></div>
 </div>
+</div>
 {% endblock %}
-{% block scripts %}
+{% block page_scripts %}
 <script src="{{ url_for('static', filename='js/pages/dictionary.js') }}"></script>
 {% endblock %}
