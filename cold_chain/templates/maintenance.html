@@ -1,0 +1,95 @@
+{% extends "layout.html" %}
+{% block title %}维保工单 - 冷链溯源监测系统{% endblock %}
+{% block page_name %}维保工单{% endblock %}
+{% block content %}
+<div class="alert alert-info py-2">
+  维保工单独立记录设备每次维保的完整明细，与设备台账中的「维保记录摘要」区分保存；工单完成（状态为已完成）时自动回写设备的上次校准时间与校准周期，并清除校准逾期标记。
+</div>
+
+<div class="card">
+  <div class="card-body">
+    <form class="row g-2 align-items-end mb-3" id="filter-form">
+      <div class="col-auto">
+        <label class="form-label" for="f-equipment">关联设备</label>
+        <select class="form-select form-select-sm" id="f-equipment">
+          <option value="">全部设备</option>
+        </select>
+      </div>
+      <div class="col-auto">
+        <label class="form-label" for="f-status">状态</label>
+        <select class="form-select form-select-sm" id="f-status">
+          <option value="">全部</option>
+          <option value="pending">待维保</option>
+          <option value="completed">已完成</option>
+        </select>
+      </div>
+      <div class="col-auto">
+        <label class="form-label" for="f-result">维保结果</label>
+        <select class="form-select form-select-sm" id="f-result">
+          <option value="">全部</option>
+          <option value="pass">合格</option>
+          <option value="fail">不合格</option>
+        </select>
+      </div>
+      <div class="col-auto">
+        <label class="form-label" for="f-maintainer">维保人</label>
+        <input class="form-control form-control-sm" id="f-maintainer" placeholder="模糊">
+      </div>
+      <div class="col-auto">
+        <button class="btn btn-sm btn-primary" type="submit">查询</button>
+      </div>
+      <div class="col-auto ms-auto">
+        <button class="btn btn-sm btn-outline-warning d-none" type="button" id="notify-btn" data-roles="admin">推送校准到期提醒</button>
+        <button class="btn btn-sm btn-success d-none" type="button" id="create-btn" data-roles="admin">新增工单</button>
+      </div>
+    </form>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-2" data-table-enhance>
+        <thead><tr>
+          <th>设备编号</th><th>维保时间</th><th>维保人</th><th>维保内容</th>
+          <th>结果</th><th>下次校准</th><th>状态</th><th class="text-end">操作</th>
+        </tr></thead>
+        <tbody id="order-body"></tbody>
+      </table>
+    </div>
+    <div class="d-flex justify-content-end" id="pagination"></div>
+  </div>
+</div>
+
+<div class="modal fade" id="edit-modal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content">
+    <div class="modal-header">
+      <h5 class="modal-title" id="edit-title">新增维保工单</h5>
+      <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="关闭"></button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="m-id">
+      <div class="row g-2">
+        <div class="col-md-6"><label class="form-label" for="m-equipment">关联设备</label>
+          <select class="form-select" id="m-equipment"></select></div>
+        <div class="col-md-6"><label class="form-label" for="m-maintainer">维保人</label><input class="form-control" id="m-maintainer"></div>
+        <div class="col-md-6"><label class="form-label" for="m-at">维保时间</label><input class="form-control" id="m-at" type="datetime-local"></div>
+        <div class="col-md-6"><label class="form-label" for="m-next">下次校准时间</label><input class="form-control" id="m-next" type="datetime-local"></div>
+        <div class="col-md-6"><label class="form-label" for="m-result">维保结果</label>
+          <select class="form-select" id="m-result">
+            <option value="pass">合格</option><option value="fail">不合格</option>
+          </select></div>
+        <div class="col-md-6"><label class="form-label" for="m-status">工单状态</label>
+          <select class="form-select" id="m-status">
+            <option value="completed">已完成（回写设备校准信息）</option>
+            <option value="pending">待维保</option>
+          </select></div>
+        <div class="col-12"><label class="form-label" for="m-content">维保内容</label><textarea class="form-control" id="m-content" rows="3"></textarea></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" type="button" data-bs-dismiss="modal">取消</button>
+      <button class="btn btn-primary" type="button" id="m-submit">保存</button>
+    </div>
+  </div></div>
+</div>
+{% endblock %}
+{% block page_scripts %}
+<script src="{{ url_for('static', filename='js/table-enhance.js') }}"></script>
+<script src="{{ url_for('static', filename='js/pages/maintenance.js') }}"></script>
+{% endblock %}

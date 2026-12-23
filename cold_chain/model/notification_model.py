@@ -177,6 +177,16 @@ def count_by_priority(user_id):
     )
 
 
+def exists_notice(user_id, title, content):
+    """判断某用户是否已存在相同标题与内容的通知，用于校准提醒去重（FR-22）。"""
+    rows = execute_query(
+        "SELECT COUNT(*) AS total FROM t_notification "
+        "WHERE user_id = %s AND title = %s AND content = %s",
+        (user_id, title, content),
+    )
+    return bool(rows and rows[0]["total"] > 0)
+
+
 def insert_notifications_v2(rows):
     """批量写入通知（含 FR-16 新增 category/priority 字段），返回写入条数。
 

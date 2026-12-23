@@ -22,6 +22,7 @@ from route import (
     dict_bp,
     equipment_bp,
     log_bp,
+    maintenance_bp,
     monitor_bp,
     notification_bp,
     page_bp,
@@ -66,6 +67,8 @@ def create_app():
     app.register_blueprint(notification_bp.notification_bp)
     app.register_blueprint(threshold_bp.threshold_bp)
     app.register_blueprint(equipment_bp.equipment_bp)
+    # 设备维保工单（FR-22，接口 73～77，不改动原有接口与业务规则）
+    app.register_blueprint(maintenance_bp.maintenance_bp)
     # 统计报表中心（新增只读模块，不改动原有 50 接口）
     app.register_blueprint(stat_bp.stat_bp)
     # 操作日志审计分析（新增管理员只读模块，不改动原日志接口与表结构）

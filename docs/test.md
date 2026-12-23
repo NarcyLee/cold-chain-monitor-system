@@ -410,7 +410,7 @@ Web 功能深化新增通用表格增强工具 `static/js/table-enhance.js`（�
 
 ## 8.3 性能压测（Locust）
 
-`loadtest/` 为独立压测目录，目标为**真实本地 Flask 服务 + MySQL**，与 monkeypatch 隔离的功能测试互补；只新增脚本与依赖配置，不修改任何业务代码、数据表与现有 68 个接口。依赖精确版本 `locust==2.32.10`（`loadtest/requirements-loadtest.txt`），与生产依赖分离。
+`loadtest/` 为独立压测目录，目标为**真实本地 Flask 服务 + MySQL**，与 monkeypatch 隔离的功能测试互补；只新增脚本与依赖配置，不修改任何业务代码、数据表与现有 77 个接口。依赖精确版本 `locust==2.32.10`（`loadtest/requirements-loadtest.txt`），与生产依赖分离。
 
 **表 12-3 压测场景表**
 
@@ -478,6 +478,10 @@ Web 功能深化新增通用表格增强工具 `static/js/table-enhance.js`（�
 
 新增 `web-tests/photo.test.js`（5 例），Node 内置 `node:test` + vm 沙箱加载 ESM 模块 `uniapp/utils/photo.js`（去掉 export 关键字），验证 buildPhotoForm（batch_no 必带、check_id 有值才带）、fileExt 大小写归一、isSupportedExt 白名单（含对 `in` 判数组索引 bug 的修正）、photoUrl 仅取末段文件名防路径穿越，以及端到端组合。`uniapp/utils/request.js` 新增 `upload` 封装（uni.uploadFile + Bearer token + code 分流 + 字符串响应 JSON 解析）。前端单测累计 57 例（表格增强 10 + 扫码 11 + 离线队列 17 + 离线存储 14 + 照片 5）。
 
+## 8.12 校准提醒与设备维保工单（FR-22，授权增值模块）
+
+新增 `cold_chain/tests/test_maintenance.py`（24 项），验证接口 73～77：分层覆盖 dto（必填/限长/枚举白名单/时间归一化与 4002 口径/筛选条件）、service（设备存在性 7001、时间先后 7005、待维保不联动、完成态新增与待维保转已完成联动回写设备校准信息、合并时间校验、校准到期提醒推送携带 system/high 分类与 alarm_id=0/batch_no 占位、按接收人+标题+内容去重、无到期设备推送 0 条）、route（列表放行管理员+操作员且排除质检员、新增/修改/推送仅管理员、days_ahead 透传、详情不存在 7003、7005 按统一映射返回 422）。新增 `t_maintenance_order` 表（schema.sql 落地，不新增 alembic revision）、错误码 7003～7005、页面 P18 与导航项。全程 monkeypatch model 层与日志写入，不连库、不写真文件；保留接口 48 `calibration_due` 到期逻辑，不改变批次三态、滞环判定与质检备注强制规则。
+
 ## 9. 需求覆盖矩阵
 
 **表 13 需求到用例覆盖矩阵**
@@ -498,6 +502,7 @@ Web 功能深化新增通用表格增强工具 `static/js/table-enhance.js`（�
 | FR-12 站内通知 | TC-P10、TC-I（通知相关） |
 | FR-13 品类阈值模板 | TC-I47～I53、TC-F10、test_threshold_service.py（15 例） |
 | FR-14 冷链设备台账 | TC-I64～I71、TC-F13、test_equipment.py（14 例）、test_trace_service.py（equipment 字段） |
+| FR-22 校准提醒与设备维保工单 | test_maintenance.py（24 例） |
 | BR-01 滞环判定 | TC-U01～U11、TC-B01～B10、TC-J01～J06 |
 | BR-02 质检备注 | TC-U12～U16、TC-I41～I43、TC-F08 |
 | BR-03 角色权限 | TC-U21～U23、TC-P01～P10 |

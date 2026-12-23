@@ -118,3 +118,9 @@ def dictionary():
 def gateway():
     """P17 API 网关管理页（新增）：网关状态与访问日志，仅管理员可见。"""
     return render_template("gateway.html")
+
+
+@page_bp.get("/maintenance")
+def maintenance():
+    """P18 设备维保工单页（FR-22）：工单列表、新增/完成与校准到期提醒推送。"""
+    return render_template("maintenance.html")

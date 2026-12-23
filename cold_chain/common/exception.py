@@ -46,6 +46,10 @@ HTTP_STATUS_MAP = {
     6001: 404,
     7001: 404,
     7002: 409,
+    # FR-22 设备维保工单模块
+    7003: 404,
+    7004: 400,
+    7005: 422,
     # FR-18 数据字典/参数配置模块
     8001: 409,
     8002: 404,
@@ -396,3 +400,24 @@ class PhotoNotFoundError(BusinessError):
 
     def __init__(self, message="质检照片不存在"):
         super().__init__(5008, message)
+
+
+class MaintenanceOrderNotFoundError(BusinessError):
+    """7003 维保工单不存在（404）。"""
+
+    def __init__(self, message="维保工单不存在"):
+        super().__init__(7003, message)
+
+
+class MaintenanceStatusError(BusinessError):
+    """7004 维保工单状态非法（400）。"""
+
+    def __init__(self, message="维保工单状态非法"):
+        super().__init__(7004, message)
+
+
+class CalibrationTimeOrderError(BusinessError):
+    """7005 下次校准时间必须晚于维保时间（422）。"""
+
+    def __init__(self, message="下次校准时间必须晚于维保时间"):
+        super().__init__(7005, message)

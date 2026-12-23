@@ -18,7 +18,8 @@
 - 例外（已人工确认授权）：FR-16 操作日志审计分析为授权增值模块（审计概览、分组分布、异常行为检测：高频登录失败/越权访问/敏感权限操作/非工作时段操作），仅系统管理员可访问、基于 t_operation_log 只读聚合，不改日志表结构、不改原有日志接口；新增 3 个管理员只读接口（54～56）与 1 个页面。
 - 例外（已人工确认授权）：FR-17 站内通知中心增强为授权增值模块，在 t_notification 末尾追加 category/priority/read_at 三字段（原 9 字段定义不变），新增 3 个接口（57 v2 列表、58 统计、59 一键已读），告警推送归类 alarm/high，通知不支持物理删除、仅标记已读；P10 页面增强。
 - 例外（已人工确认授权）：FR-18 数据字典与参数配置为授权增值模块，新建 t_data_dict/t_system_config 两张表（不改已有表），字典仅术语展示、参数仅展示与维护，均不接入业务判定逻辑，不改变业务规则与现有 59 接口；新增 7 个接口（60～66）与 P16 页面。FR-19 API 网关层为授权增值模块，是请求进入业务蓝图之前的统一前置拦截层（请求追踪/IP 黑名单/全局限流/请求体大小/安全响应头/访问日志），不改动任何现有业务接口与蓝图路由、fail-open 不阻断业务；新增管理接口 67～68（仅管理员只读）、P17 页面与 t_gateway_access_log 表。FR-20 全链路溯源报告 PDF（路线 C）为新增导出能力，复用现有 16 张表不建新表、不改动接口 43 质检报告，新增接口 69（管理员+操作员可导出，质检员 1003）与溯源页导出按钮。
-- 后端分层代码、72 个 HTTP 接口（原 50 个含看板接口 40～42、质检报告 PDF 接口 43、设备台账接口 44～50；授权新增统计报表 51～53、审计分析 54～56、通知增强 57～59、字典与配置 60～66、API 网关管理 67～68、全链路溯源报告 PDF 69、路线 A 扫码批次查询 70、质检照片上传 71～72）、17 张数据表建表脚本（原 13 张 + FR-18 新增 t_data_dict/t_system_config + FR-19 新增 t_gateway_access_log，FR-21 新增 t_quality_photo，含设备台账 t_equipment）。
+- 例外（已人工确认授权）：FR-22 校准提醒与设备维保工单为授权增值模块，承接 FR-14 设备台账与 FR-17 站内通知能力，新增独立维保工单表 `t_maintenance_order`（与 `t_equipment.maintenance_record` 维保摘要字段明确区分、互不覆盖），保留接口 48 `calibration_due` 到期逻辑不改动；新增 5 个接口（73～77）、错误码 7003～7005 与 P18 页面，管理员增改工单/推送提醒、操作员只读查看；维保完成时联动回写设备校准信息并清除逾期标记，校准到期前按（接收人+标题+内容）去重推送 system/high 站内通知；不改变批次三态、滞环判定与质检备注强制规则。
+- 后端分层代码、77 个 HTTP 接口（原 50 个含看板接口 40～42、质检报告 PDF 接口 43、设备台账接口 44～50；授权新增统计报表 51～53、审计分析 54～56、通知增强 57～59、字典与配置 60～66、API 网关管理 67～68、全链路溯源报告 PDF 69、路线 A 扫码批次查询 70、质检照片上传 71～72、维保工单 73～77）、18 张数据表建表脚本（原 13 张 + FR-18 新增 t_data_dict/t_system_config + FR-19 新增 t_gateway_access_log，FR-21 新增 t_quality_photo，FR-22 新增 t_maintenance_order，含设备台账 t_equipment）。
 - 独立温湿度仿真脚本（固定随机种子、按需运行、不驻留）。
 - 工程化配套：精确版本依赖、虚拟环境、一键初始化、配置抽离、静态校验。
 - UniApp 质检员移动端已完成代码开发（Vue3），详见 `docs/移动端设计说明.md`；不含真机打包。路线 A（UniApp 质检端深度功能）新增：扫码质检（复用接口 70 精确查询批次）、离线缓存（队列状态机：本地缓存/重试/冲突提示/联网补传，复用现有 `POST /api/quality-checks`，不新增后端接口与表）、照片上传（接口 71 上传 inspector / 72 查询 inspector+admin，新增 t_quality_photo 表与错误码 5006～5008，类型白名单/大小上限/安全文件名/uuid 落盘）。扫码解析纯函数 `uniapp/utils/scan.js`、离线队列状态机 `uniapp/utils/offline-queue.js`、存储调度层 `uniapp/utils/offline-store.js`、照片工具 `uniapp/utils/photo.js` 分别由 `web-tests/scan-quality.test.js`（11 例）、`web-tests/offline-queue.test.js`（17 例）、`web-tests/offline-store.test.js`（14 例）、`web-tests/photo.test.js`（5 例）覆盖。
@@ -87,7 +88,7 @@
 
 ## 5. 测试清单
 
-测试方案与用例设计见 `docs/test.md`；自动化 pytest 用例已落地于 `cold_chain/tests/`（810 项，含 `test_api_integration.py` 的 50 接口集成测试 72 项、`test_statistics.py` 统计报表 19 项、`test_audit.py` 审计分析 22 项、`test_notification_enhanced.py` 通知增强 23 项、`test_dictionary_config.py` 字典与配置 23 项、`test_gateway.py` 网关 23 项、`test_property_based.py` 属性测试 9 项、`test_trace_report.py` 溯源报告 12 项、`test_metrics.py` 指标埋点 11 项、`test_struct_logging.py` 结构化日志 11 项、`test_alembic.py` 数据迁移 10 项、`test_docker_deploy.py` 部署配置 10 项、`test_quality_photo.py` 质检照片上传 15 项）。重点覆盖：
+测试方案与用例设计见 `docs/test.md`；自动化 pytest 用例已落地于 `cold_chain/tests/`（834 项，含 `test_api_integration.py` 的 50 接口集成测试 72 项、`test_statistics.py` 统计报表 19 项、`test_audit.py` 审计分析 22 项、`test_notification_enhanced.py` 通知增强 23 项、`test_dictionary_config.py` 字典与配置 23 项、`test_gateway.py` 网关 23 项、`test_property_based.py` 属性测试 9 项、`test_trace_report.py` 溯源报告 12 项、`test_metrics.py` 指标埋点 11 项、`test_struct_logging.py` 结构化日志 11 项、`test_alembic.py` 数据迁移 10 项、`test_docker_deploy.py` 部署配置 10 项、`test_quality_photo.py` 质检照片上传 15 项、`test_maintenance.py` 维保工单 24 项）。重点覆盖：
 
 | 类别 | 覆盖点 |
 | --- | --- |
@@ -118,6 +119,7 @@
 | 离线缓存（路线 A-2） | UniApp 本地缓存（`cc_quality_offline_queue`）持久化质检队列，复用现有 `POST /api/quality-checks` 不新增后端接口/表；网络异常入队、联网恢复 `onNetworkStatusChange` 自动补传、冲突提示与手动重试，前端用 vm 加载 ESM 模块逐字段断言 |
 | 质检照片上传（路线 A-3） | `test_quality_photo.py` 15 项：dto 批次编号必填/check_id 可选、类型白名单（5006）、大小上限（5007）、批次不存在（3005）、安全文件名（uuid 不含原始路径）、落盘+元数据存档、查询透传、照片不存在（5008）、接口 71 上传仅 inspector / 72 查询 inspector+admin 白名单与错误映射；新增 t_quality_photo 表与错误码 5006～5008 |
 | 前端照片工具（路线 A-3） | `web-tests/photo.test.js` 5 例：表单构造、扩展名预校验（修正 `in` 对数组判索引的 bug）、photoUrl 仅取末段文件名防路径穿越；`request.js` 增 upload 封装（Bearer token + code 分流） |
+| 校准提醒与设备维保工单（FR-22） | `test_maintenance.py` 24 项：dto 必填/枚举/时间归一化（4002）、service 设备存在性（7001）、时间先后（7005）、完成联动回写设备校准信息并清除逾期、校准到期提醒复用 `list_due_for_calibration` 与站内通知（system/high、按接收人+标题+内容去重）、route 管理员增改/推送与操作员只读白名单（排除质检员）、详情不存在（7003）、7005 统一映射 422；新增 t_maintenance_order 表与错误码 7003～7005，保留接口 48 到期逻辑，不改三态/滞环/质检备注规则 |
 | 静态校验 | ruff / black / isort 检查通过；前端 ESLint / htmlhint 通过 |
 
 ---

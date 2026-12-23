@@ -1,6 +1,7 @@
 -- 冷链两段溯源监测系统建表脚本（支持重复执行：先删后建）
 -- 字符集 utf8mb4，引擎 InnoDB；t_env_data 联合唯一索引兜底重复上报幂等
 
+DROP TABLE IF EXISTS t_maintenance_order;
 DROP TABLE IF EXISTS t_gateway_access_log;
 DROP TABLE IF EXISTS t_system_config;
 DROP TABLE IF EXISTS t_data_dict;
@@ -110,6 +111,25 @@ CREATE TABLE t_equipment (
     KEY idx_status (status),
     KEY idx_batch (current_batch_no)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='冷链设备台账表';
+
+-- 设备维保工单（FR-22 授权新增）：独立记录每次维保的完整明细，与
+-- t_equipment.maintenance_record（设备档案上的维保记录摘要）明确区分，互不覆盖。
+-- 维保完成后由 service 层联动回写设备的 last_calibrated_at、校准周期并清除逾期状态。
+CREATE TABLE t_maintenance_order (
+    id                  BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+    equipment_id        BIGINT UNSIGNED NOT NULL COMMENT '关联设备主键',
+    maintenance_at      DATETIME        NOT NULL COMMENT '维保时间',
+    maintainer          VARCHAR(64)     NOT NULL COMMENT '维保人',
+    content             VARCHAR(512)    NOT NULL COMMENT '维保内容',
+    result              VARCHAR(16)     NOT NULL COMMENT '维保结果：pass/fail',
+    next_calibration_at DATETIME        NOT NULL COMMENT '下次校准时间',
+    status              VARCHAR(16)     NOT NULL DEFAULT 'completed' COMMENT '状态：pending/completed',
+    created_by          VARCHAR(64)     DEFAULT NULL COMMENT '创建人账号',
+    created_at          DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (id),
+    KEY idx_equipment_created (equipment_id, created_at),
+    KEY idx_status_created (status, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='设备维保工单表（FR-22）';
 
 CREATE TABLE t_batch (
     id                   BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',

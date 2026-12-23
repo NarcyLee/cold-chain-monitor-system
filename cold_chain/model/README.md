@@ -2,7 +2,7 @@
 
 ## 1. 模块职责
 
-`model/` 是数据访问层（DAO），统一封装对 9 张数据表的 SQL 操作、连接管理与事务。上层（service）不得直接编写 SQL，必须经本层调用（对应《概要设计说明书》3.3 调用约定、BR-05 原始数据保护）。
+`model/` 是数据访问层（DAO），统一封装对 18 张数据表的 SQL 操作、连接管理与事务。上层（service）不得直接编写 SQL，必须经本层调用（对应《概要设计说明书》3.3 调用约定、BR-05 原始数据保护）。
 
 ## 2. 目录内文件清单及作用
 
@@ -15,7 +15,16 @@
 | `temp_model.py` | 温湿度时序数据：仿真批量写入、按批次/时间段查询、最新与最近记录 |
 | `alert_model.py` | 告警记录：新增告警、按主键/类型查询、未处理告警判定、原子确认 |
 | `quality_model.py` | 质检单：存档、分页查询、按批次取最新一条 |
+| `quality_photo_model.py` | 质检照片元数据：存档与按批次/质检单查询（FR-21） |
 | `log_model.py` | 操作日志：写入与分页检索，只追加不删除 |
+| `notification_model.py` | 站内通知：按 user_id 隔离查询、已读标记、分类/优先级统计、去重与推送（FR-17/FR-22） |
+| `threshold_template_model.py` | 品类阈值模板：唯一性校验、增删改查（FR-13） |
+| `equipment_model.py` | 设备台账：档案 CRUD、校准到期、采集质量、按批次反查（FR-14） |
+| `maintenance_order_model.py` | 维保工单：工单 CRUD、按设备/状态筛选（FR-22） |
+| `stat_model.py` | 统计报表：只读聚合查询（FR-15） |
+| `audit_model.py` | 操作日志审计：只读聚合与异常检测（FR-16） |
+| `dict_model.py` | 数据字典：只读展示与维护（FR-18） |
+| `config_model.py` | 系统参数配置：展示与维护（FR-18） |
 | `__init__.py` | 包标识 |
 
 ## 3. 对外暴露的能力
@@ -31,4 +40,4 @@
 - **幂等兜底**：`t_env_data` 的 `(batch_no, recorded_at)` 联合唯一索引在数据库层兜底重复上报；仿真脚本写入前查询去重，两者共同保证幂等（对应 AGENTS.md 开发约束第 5 条）。
 - **原始数据只读**：Web 端仅查询温湿度数据，不提供人工新增/修改入口；`source` 字段区分 `simulate` / `sensor`（对应 BR-05）。
 - **质检取最新**：同一批次允许多次提交，`get_latest_quality_check` 按 `created_at DESC LIMIT 1` 取最新一条作为当前结论（对应 BR-02）。
-- **遗留待办**：多个 `list_*` / `update_*` 函数仍为 TODO 桩（按 filters 构造 WHERE、按 fields 构造 SET）；账号启用/禁用与角色更新待补齐（对应代码 TODO）。
+- **统计与安全口径**：统计报表（FR-15）、审计分析（FR-16）均为只读参数化聚合，不新建表、不改业务状态；网关访问日志仅记录请求元数据，不记录请求体与 token（FR-19）。
