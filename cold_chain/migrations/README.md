@@ -1,6 +1,6 @@
 # Alembic 数据迁移（路线 B-3）
 
-本目录为数据库版本管理基线，**只建立版本管理能力，不修改现有 16 张业务表结构**。迁移工具为独立命令行操作，不接入应用启动流程（fail-open），不影响正常业务运行。
+本目录为数据库版本管理基线，**只建立版本管理能力，不修改现有 18 张业务表结构**。迁移工具为独立命令行操作，不接入应用启动流程（fail-open），不影响正常业务运行。
 
 ## 一、目录结构
 
@@ -57,3 +57,13 @@ alembic downgrade -1
 - `init_env.py` 仍是项目推荐的**初始化入口**（建库 + 建表 + 预置数据），基于 `db/schema.sql`；
 - alembic 只负责**版本追踪与增量迁移**，两者互补、不冲突；
 - 已有库启用版本管理：先 `alembic stamp head` 标记基线，之后的新变更走 alembic 增量迁移。
+
+## 六、项目规约（工程规范）
+
+**加载时机**：涉及数据库版本管理、迁移脚本或 schema 变更流程时加载本节。
+
+- **基线唯一**：`versions/` 仅保留基线 revision `000000000001`（head 唯一，`test_alembic.py` 锁定）；新增表通过 `schema.sql` 落地，不新增 revision（当前 18 张表口径）。
+- **no-op 基线**：`upgrade()`/`downgrade()` 不执行 DDL，`target_metadata = None`，避免 autogenerate 误改业务表。
+- **连接串安全**：不硬编码数据库连接串，`env.py` 动态读取 `config.get_database_config()`；配置缺失报清晰错误、不静默连错库。
+- **fail-open**：迁移命令不接入 `app.py` 启动流程，仅人工显式执行；新 revision 的 DDL 须人工审核后再执行。
+- **评审与安全**：按需加载 `review/code-review.md` L2（文档同步）与 `review/security-review-checklist.md` S-11；提交前 `python check_all.py` 6/6（834 项 pytest）。

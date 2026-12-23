@@ -23,7 +23,7 @@
 11. 统计报表中心（FR-15 授权增值模块：经营概览、按品类/冷库/状态/告警/质检分组统计、批次新建趋势；全员只读，纯聚合查询复用现有表，不新建表、不改变业务状态）
 12. 操作日志审计分析（FR-16 授权增值模块：审计概览、按操作类型/操作人/小时/日分组分布、异常行为审计（高频登录失败、越权访问、敏感权限操作、非工作时段操作）；仅管理员可访问，基于 t_operation_log 只读聚合，不改日志表与原有日志接口）
 13. 站内通知中心增强（FR-17 授权增值模块：增强列表按分类/优先级筛选、本人通知统计、一键全部已读；t_notification 末尾追加 category/priority/read_at 三字段（原 9 字段不变），告警推送归类 alarm/high，通知不支持物理删除、仅标记已读）
-14. 数据字典与参数配置（FR-18 授权增值模块：新建 t_data_dict/t_system_config 两张表，字典仅枚举术语展示、参数仅配置值展示与维护；查询全员只读、维护仅管理员，不接入业务判定逻辑、不改业务规则与现有 59 接口）
+14. 数据字典与参数配置（FR-18 授权增值模块：新建 t_data_dict/t_system_config 两张表，字典仅枚举术语展示、参数仅配置值展示与维护；查询全员只读、维护仅管理员，不接入业务判定逻辑、不改业务规则与既有业务接口）
 15. API 网关层（FR-19 授权增值模块：请求进入业务蓝图前的统一前置拦截层，提供请求追踪、IP 黑名单、全局限流、请求体大小、安全响应头与访问日志；不改动任何现有接口与蓝图路由、fail-open 不阻断业务，管理接口仅管理员只读）
 16. Web 功能深化（无需授权：通用表格增强工具提供本地排序、本页搜索与 CSV 导出，纯前端、不调用后端接口、不改业务数据；已接入批次管理、告警管理、设备台账、API 网关 4 个列表页）
 17. 接口性能压测支撑（无需授权：`loadtest/` 提供 Locust 压测脚本，目标为真实 Flask+MySQL，只读查询为主、告警确认写操作默认关闭；不改动业务代码、数据表与 77 个接口）
@@ -31,7 +31,7 @@
 19. 全链路溯源报告 PDF（路线 C：导出含批次/流转/温湿度/告警/质检/设备的批次追溯报告，接口 69 仅管理员与操作员可导出，复用现有表不建新表，不改动接口 43）
 20. Prometheus 指标埋点（路线 B-1：非侵入埋点请求量/耗时/进行中/业务错误四类指标，`/metrics` 运维端点，fail-open 不阻断业务，不改 69 接口/16 表）
 21. 结构化日志（路线 B-2：非侵入替换根 logger handler，统一 JSON 格式、绑定请求 ID、按级别分文件落盘，fail-open 不阻断业务，不改 69 接口/16 表）
-22. Alembic 数据迁移（路线 B-3：建立版本管理能力，基线 revision 为 no-op 不改 16 张表结构，连接串动态读取不硬编码，fail-open 不接入启动流程）
+22. Alembic 数据迁移（路线 B-3：建立版本管理能力，基线 revision 为 no-op 不改 18 张表结构，连接串动态读取不硬编码，fail-open 不接入启动流程）
 23. Docker Compose 部署配置（路线 B-4：编排 Flask+MySQL 容器，敏感值经 .env 环境变量注入，不侵入业务代码/表/接口）
 24. UniApp 质检端深度功能（路线 A：扫码质检——扫码解析批次编号并精确查询填充，新增接口 70 三角色只读）
 25. 离线缓存（路线 A-2：队列状态机本地缓存质检提交，网络异常入队、联网恢复自动补传、冲突提示与手动重试，复用现有 `POST /api/quality-checks`，不新增后端接口与表）
@@ -68,6 +68,15 @@ cold-chain-trace-system/
 ├── .dockerignore                # 构建上下文排除项（venv/缓存/敏感配置）
 ├── .env.example                 # 部署环境变量模板（复制为 .env 填真实值）
 ├── AGENTS.md                    # 开发指引入口：边界、命令、约束、测试与规范
+├── security-scan-report.md      # 安全扫描报告：SAST / SCA / 密钥扫描 / 提示词注入（静态）
+├── review/                      # 评审规范目录（分颗粒度、可按需加载）
+│   ├── README.md                # 评审索引与当前基线锚点
+│   ├── project-review-spec.md   # 项目评审规范（原则/时机/角色/缺陷分级/通过标准）
+│   ├── code-review.md           # 代码评审清单（L1 提交级 / L2 变更级 / L3 规则级）
+│   ├── doc-consistency-checklist.md # 文档一致性评审清单（口径基线与同步矩阵）
+│   └── security-review-checklist.md # 安全评审清单（应用/前端/代理/提示词注入）
+├── skills/                      # 自编 skill：SKILL.md（文档同步校验开发指引）
+├── .codebuddy/                  # CodeBuddy 代理配置：rules/ 规则与 skills/ 技能
 ├── .gitignore                   # 排除 config.ini / venv / 缓存 / 日志
 ├── pyproject.toml               # ruff / black / isort / coverage 配置
 ├── check_all.py                 # 一键校验汇总脚本：ruff/black/isort/pytest/eslint/htmlhint 六项门禁
@@ -124,7 +133,7 @@ cold-chain-trace-system/
 | [`docs/可行性分析报告.md`](docs/可行性分析报告.md) | 独立可行性分析报告（技术/经济/操作/进度） |
 | [`docs/proposal.md`](docs/proposal.md) | 方案设计：五层架构、模块职责、业务数据流、规则判定逻辑 |
 | [`docs/plan.md`](docs/plan.md) | 实施计划：WBS、里程碑、RePPIT 实现步骤、验收标准 |
-| [`docs/需求规格说明书.md`](docs/需求规格说明书.md) | FR-01～FR-13、BR-01～BR-05、NFR-01～NFR-11 |
+| [`docs/需求规格说明书.md`](docs/需求规格说明书.md) | FR-01～FR-22、BR-01～BR-05、NFR-01～NFR-11 |
 | [`docs/概要设计说明书.md`](docs/概要设计说明书.md) | 总体架构、模块划分、接口设计、业务规则概要策略 |
 | [`docs/详细设计说明书.md`](docs/详细设计说明书.md) | 函数级设计、5 个核心算法伪代码、前端页面映射 |
 | [`docs/数据库设计文档.md`](docs/数据库设计文档.md) | E-R 文字说明、18 张表结构、建表 SQL、数据字典 |
@@ -136,6 +145,11 @@ cold-chain-trace-system/
 | [`docs/部署说明.md`](docs/部署说明.md) | 零基础部署步骤、21 条常见报错排查、封闭环境迁移 |
 | [`docs/test.md`](docs/test.md) | 测试方案：15 张用例表、121 个用例、覆盖矩阵 |
 | [`docs/答辩讲稿.md`](docs/答辩讲稿.md) | 答辩讲稿与六步演示路径 |
+| [`docs/代码评审规范.md`](docs/代码评审规范.md) | 代码评审机制总纲（时机、角色、缺陷分级、通过标准） |
+| [`docs/移动端设计说明.md`](docs/移动端设计说明.md) | UniApp 质检员移动端设计（7 页面、路线 A 深度功能） |
+| [`review/README.md`](review/README.md) | 评审规范目录索引与按需加载指南（L1～L4 分颗粒度） |
+| [`security-scan-report.md`](security-scan-report.md) | 安全扫描报告：SAST / SCA / 密钥扫描 / 提示词注入四项静态结果 |
+| [`skills/SKILL.md`](skills/SKILL.md) | 自编 skill：文档同步校验开发指引（9 步可执行流程） |
 
 ---
 

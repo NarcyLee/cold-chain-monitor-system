@@ -10,7 +10,8 @@
 
 | 颗粒度 | 触发场景 | 加载文档 | 关键检查 |
 | --- | --- | --- | --- |
-| L1 提交级快检 | 任何一次代码提交前 | `code-review.md` 第 2 节 | 分层、命名、注释、静态校验、pytest 基线 |
+| 总纲 | 首次评审 / 不确定粒度时 | `project-review-spec.md` | 评审原则、时机、角色、缺陷分级、通过标准 |
+| L1 提交级快检 | 任何一次代码提交前 | `code-review.md` 第 1～2 节 | 前置门禁、分层、命名、注释、静态校验、pytest 基线 |
 | L2 变更级评审 | 新增/修改接口、字段、页面 | `code-review.md` 第 3 节 + `doc-consistency-checklist.md` | 接口/字段同步、统计口径、权限白名单 |
 | L3 规则级评审 | 触碰 BR-01～BR-05 或 FR-22 联动规则 | `code-review.md` 第 4 节 | 滞环枚举、原子确认、备注强制、阈值三级优先级、维保联动 |
 | L4 安全级评审 | 涉及鉴权、SQL、配置、外部输入、代理配置 | `security-review-checklist.md` | 参数化查询、权限边界、密钥、提示词注入 |
@@ -22,9 +23,10 @@
 
 | 文件 | 内容 | 颗粒度 |
 | --- | --- | --- |
-| `code-review.md` | 代码评审规范（分层 / 命名 / 注释 / 核心规则 / 缺陷分级 / 记录模板） | L1～L3 |
+| `project-review-spec.md` | 项目评审规范（评审原则/时机/角色/分粒度组织/缺陷分级/记录模板/通过标准） | 总纲 |
+| `code-review.md` | 代码评审清单（前置门禁 / L1 提交级 / L2 变更级 / L3 规则级） | L1～L3 |
 | `doc-consistency-checklist.md` | 文档一致性评审清单（统计口径基线 + 变更同步矩阵 + 有意重复锚点） | L2 / 文档专项 |
-| `security-review-checklist.md` | 安全评审清单（应用安全 + 代理配置安全 + 提示词注入专项） | L4 |
+| `security-review-checklist.md` | 安全评审清单（应用安全 + 前端安全 + 代理配置安全 + 提示词注入专项） | L4 |
 
 ## 4. 当前基线锚点（评审时以此为准）
 
@@ -42,9 +44,12 @@
 
 ## 5. 与相关文档的关系
 
-- 评审机制总纲：`docs/代码评审规范.md`（时机、角色、缺陷分级定义 P0/P1/P2、通过标准）。
+- 项目评审规范（总纲）：`review/project-review-spec.md`；机制详述另见 `docs/代码评审规范.md`（时机、角色、缺陷分级定义 P0/P1/P2、通过标准）。
+- 代码评审清单：`review/code-review.md`（L1 提交级 / L2 变更级 / L3 规则级）。
+- 文档一致性评审清单：`review/doc-consistency-checklist.md`（口径基线 + 同步矩阵）。
+- 安全评审清单：`review/security-review-checklist.md`（应用/前端/代理/提示词注入四类）。
 - 文档同步操作步骤：`skills/SKILL.md`（9 步可执行流程）。
-- 代理规约与禁止事项：`AGENTS.md`（开发约束 11 条、禁止事项）。
-- 安全扫描结果：`security-scan-report.md`（SAST / SCA / 密钥扫描 / 提示词注入四项静态结果）。
+- 代理规约与禁止事项：`AGENTS.md`（开发约束 11 条、禁止事项）及各子目录 `README.md` 的「项目规约（工程规范）」章节。
+- 安全扫描结果：根目录 `security-scan-report.md`（SAST / SCA / 密钥扫描 / 提示词注入四项静态结果）。
 
 > 一致性要求：本目录所有统计口径与 `AGENTS.md`、`README.md`、`docs/api.md` 保持逐字一致；口径变更时须同步更新全部出现处。

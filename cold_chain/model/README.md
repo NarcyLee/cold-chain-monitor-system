@@ -41,3 +41,14 @@
 - **原始数据只读**：Web 端仅查询温湿度数据，不提供人工新增/修改入口；`source` 字段区分 `simulate` / `sensor`（对应 BR-05）。
 - **质检取最新**：同一批次允许多次提交，`get_latest_quality_check` 按 `created_at DESC LIMIT 1` 取最新一条作为当前结论（对应 BR-02）。
 - **统计与安全口径**：统计报表（FR-15）、审计分析（FR-16）均为只读参数化聚合，不新建表、不改业务状态；网关访问日志仅记录请求元数据，不记录请求体与 token（FR-19）。
+
+## 5. 项目规约（工程规范）
+
+**加载时机**：新增/修改数据访问函数、SQL 语句或筛选条件时加载本节与 `review/code-review.md` 第 3 节（L2）。
+
+- **单一职责**：本层只做参数化 SQL 与行→字典映射，不抛业务异常、不决定错误码；业务规则一律在 service 层。
+- **参数化红线**：所有值以 `%s` 占位；动态 SET/WHERE 字段名来自白名单，不得拼接用户输入；禁止 f-string/`%` 格式化拼 SQL（AGENTS.md 约束 10）。
+- **返回约定**：查询无记录返回 `None` 或空列表；写操作返回受影响行数，原子更新按行数让 service 判定。
+- **新增方法规范**：以 `*_model.py` 命名；函数 `snake_case`；中文注释说明入参、返回与参数化依据；不跨层调用 service/route。
+- **当前基线**：18 张表均有对应数据访问模块；`execute_query`/`execute_update`/`transaction` 为统一入口，共支撑 77 个接口。
+- **评审与安全**：按需加载 `review/security-review-checklist.md` S-01；新增 SQL 需通过 `ruff --select S`（S608 复核常量拼接+参数化占位）；提交前 `python check_all.py` 6/6。

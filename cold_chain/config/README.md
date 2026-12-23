@@ -32,4 +32,14 @@
 - **读取优先级**：环境变量 > 本地 `config/config.ini` > 模板默认值（仅非敏感项）。敏感项（数据库密码、token 签名密钥）无模板默认值，缺失时必须报错，不得回退空字符串（对应 config.md 2.2）。
 - **阈值默认值非固定常量**：配置中的阈值仅用于 `init_env` 初始化档案；运行时滞环判定从档案表读取，判定代码不得直接使用配置默认值（对应 BR-01、config.md 5.2）。
 - **配置路径自定位**：`BASE_DIR` 基于文件位置计算，不使用 `D:\...` 等绝对路径。
-- **遗留待办**：`validate_config()` 当前为 TODO 桩（直接 `return True`），后续须补齐数据库必填项、敏感项非占位符、阈值 L < H、仿真参数为正数的校验，启动时任一失败即退出（对应 AGENTS.md 与代码 TODO）。
+- **启动校验（已实现）**：`validate_config()` 校验数据库必填项、敏感项非占位符、token 有效期与仿真/看板/限流参数为正数、阈值 L < H（3003），任一失败抛出异常并由 `app.py` 在启动阶段退出（对应 `docs/config.md`、`test_config_validate.py`）。
+
+## 5. 项目规约（工程规范）
+
+**加载时机**：新增/修改配置项、读取默认值、调整阈值默认值或部署环境变量时加载本节。
+
+- **配置抽离**：本目录统一管理配置读取；业务代码不得直接读环境变量或硬编码路径/端口/密钥/阈值（`docs/config.md` 第 9 章禁止硬编码清单）。
+- **优先级固定**：环境变量 > 本地 `config/config.ini` > `config.ini.example` 非敏感默认值；敏感项无默认值，缺失即启动失败。
+- **模板与真实配置分离**：仓库只提交 `config.ini.example`；真实 `config.ini`、`.env` 由 `.gitignore` 排除，禁止入库。
+- **新增配置项流程**：`config.py` 增加 `get_*` → `config.ini.example` 补模板 → 同步 `docs/config.md` 与 `docs/详细设计说明书.md` 第 10 章 → 补 pytest 校验用例。
+- **评审与安全**：按需加载 `review/code-review.md` L2（文档同步）与 `review/security-review-checklist.md` S-02/S-11（密钥与配置安全）；提交前 `python check_all.py` 6/6。

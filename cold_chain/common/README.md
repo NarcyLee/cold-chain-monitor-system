@@ -29,3 +29,13 @@
 - **浮点容差**：`EPSILON=1e-6` 用于阈值比较与相等边界判断，禁止直接用 `==`（对应 BR-01、AGENTS.md 开发约束第 3 条）。
 - **token 安全**：有效期与签名密钥从配置读取，密钥不入库；token 有效期 2 小时，过期按 1002（401）处理；进程内维护撤销集合，退出登录即失效。
 - **密码哈希**：`auth_service` 使用带盐哈希（`werkzeug`），禁止明文或简单 `hashlib`（对应 AGENTS.md 开发约束第 8 条）。
+
+## 5. 项目规约（工程规范）
+
+**加载时机**：新增/修改异常类、错误码、响应封装、JWT 工具或公共常量时加载本节；日常业务改动无需加载。
+
+- **单一实现**：异常基类与 `HTTP_STATUS_MAP` 只在本目录维护，业务模块只负责抛对应 `BusinessError` 子类，不自行指定 HTTP 状态码（AGENTS.md 约束 6）。
+- **错误码登记**：新增错误码须同步 `docs/error_spec.md` 表 1 与 `docs/api.md` 表 1，不得使用号段内预留码（error_spec.md 2.2）。
+- **命名规范**：模块/函数 `snake_case`、类 `PascalCase`、常量 `SNAKE_CASE`；公共常量集中在 `constants.py`，枚举在 `enums.py`（不重复书写字符串）。
+- **禁止事项**：禁止在公共层引用 `route`/`service`/`model`（避免循环依赖）；禁止硬编码 token 密钥与有效期；禁止把敏感凭据写入日志或响应体。
+- **评审与安全**：随代码改动按需加载 `review/code-review.md`（L1 规则）与 `review/security-review-checklist.md`（S-01～S-11）；提交前 `python check_all.py` 须 6/6 通过（当前基线 834 项 pytest）。

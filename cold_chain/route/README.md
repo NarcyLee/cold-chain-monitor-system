@@ -47,3 +47,14 @@
 - **越权留日志**：`check_permission` 拒绝时写 `forbidden_access` 日志（1003），前端隐藏入口仅辅助（对应 C-04）。
 - **原始数据只读**：`monitor_bp` 不提供温湿度写入路由（对应 BR-05）。
 - **权限口径演进**：授权增值模块按各自白名单鉴权——统计报表（51～53）全员只读、审计分析（54～56）与网关管理（67～68）仅管理员只读、通知增强（57～59）仅本人、维保工单（73/76 管理员+操作员只读，74/75/77 仅管理员增改与推送）；完整 77 接口清单见 `docs/api.md`。
+
+## 5. 项目规约（工程规范）
+
+**加载时机**：新增/修改 HTTP 接口、路由、页面路由或鉴权白名单时加载本节与 `review/code-review.md` 第 3 节（L2）。
+
+- **当前基线**：19 个业务蓝图、77 个 HTTP 接口（接口 1～77），与 `docs/api.md`、`docs/概要设计说明书.md` 表 5 逐项一致；`page_bp.py` 的 18 个页面路由与 `quality_photo_bp.photo_static_bp` 静态资源不计入业务接口。
+- **路由红线**：只做参数提取、鉴权、调用 service、封装响应；不写 SQL、不实现业务规则（BR-01～BR-05 均在 service 层）。
+- **鉴权口径**：每个 `/api` 接口显式调用 `check_permission(allow_roles)`，管理员不自动放行；越权由公共权限层拦截并写日志；不开放温湿度写入路由。
+- **响应与错误码**：统一 `success`/`page_result` 返回 `{code, message, data}`；异常交 `app.py` 全局处理，按 `HTTP_STATUS_MAP` 映射。
+- **新增接口流程**：`*_bp.py` 声明蓝图 → `app.py` 注册 → 补 `docs/api.md` 第 5 章与表 1 → 补 `docs/概要设计说明书.md` 表 5 → 补集成测试与权限白名单测试。
+- **评审与安全**：按需加载 `review/security-review-checklist.md` S-04/S-07；提交前 `python check_all.py` 6/6（834 项 pytest 零回归）。

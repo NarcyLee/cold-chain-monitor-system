@@ -250,7 +250,7 @@
 
 > **站内通知中心增强（FR-17）** 的自动化测试见 `cold_chain/tests/test_notification_enhanced.py`（23 个用例），分层覆盖 model（v2 列含新字段、user_id 强制隔离、新字段分流写入与原 7 参数兼容、mark_all_read 写 read_at、参数化分组）、service（统计补零、筛选透传、一键已读、推送归类 alarm/high）、dto（分类/优先级白名单 1001、is_read 复用原口径）、route（接口 57～59 三角色放行、本人隔离、过滤参数透传、统计忽略伪造 user_id）。通知只新增字段/接口/前端展示，原 t_notification 9 字段与原 4 通知接口行为不变；通知不支持物理删除、仅标记已读。另更新 `test_api_integration.py` 元测试断言（原 50 接口在册，总数只增不减）。
 
-> **数据字典与参数配置（FR-18）** 的自动化测试见 `cold_chain/tests/test_dictionary_config.py`（23 个用例），分层覆盖 model（参数化 WHERE、类型/编码/分组筛选、唯一性查询、白名单更新）、service（必填校验、重复 8001、不存在 8002、白名单字段更新）、dto（启用状态白名单、筛选解析）、route（接口 60～66 查询三角色只读、维护仅管理员 1003、错误映射）。本模块新建 t_data_dict/t_system_config 两张表，字典仅术语展示、参数仅展示维护，不接入业务判定逻辑；不改变业务规则、原数据表与现有 59 接口。另更新 `test_init_env.py` 的相关测试以适配独立预置函数与容错调用。
+> **数据字典与参数配置（FR-18）** 的自动化测试见 `cold_chain/tests/test_dictionary_config.py`（23 个用例），分层覆盖 model（参数化 WHERE、类型/编码/分组筛选、唯一性查询、白名单更新）、service（必填校验、重复 8001、不存在 8002、白名单字段更新）、dto（启用状态白名单、筛选解析）、route（接口 60～66 查询三角色只读、维护仅管理员 1003、错误映射）。本模块新建 t_data_dict/t_system_config 两张表，字典仅术语展示、参数仅展示维护，不接入业务判定逻辑；不改变业务规则、原数据表与既有业务接口。另更新 `test_init_env.py` 的相关测试以适配独立预置函数与容错调用。
 
 > **API 网关层（FR-19）** 的自动化测试见 `cold_chain/tests/test_gateway.py`（23 个用例），分层覆盖配置（fail-open 回退默认值、配置覆盖转换、黑名单解析）、core 纯函数（追踪 ID 生成/透传、IP 黑名单 9002、全局限流 1006、请求体 9001、安全响应头、访问日志只记元数据不含请求体）、service/model（状态汇总脱敏、访问日志分页与 OFFSET 服务端计算、参数化写入）、route（接口 67/68 仅管理员 1003、状态码白名单 1001）、middleware（前置/后置钩子仅对 /api 生效、IP 黑名单拦截 403、请求体超限 413、网关内部异常 fail-open 放行、总开关关闭完全透明）。网关仅新增前置拦截层与 2 个管理接口、1 张访问日志表，不改动任何现有业务接口与蓝图路由，不改变业务规则与原有业务表。
 
@@ -452,19 +452,19 @@ Web 功能深化新增通用表格增强工具 `static/js/table-enhance.js`（�
 
 ## 8.5 全链路溯源报告 PDF（路线 C）
 
-新增 `cold_chain/tests/test_trace_report.py`（12 项），验证接口 69 全链路溯源报告 PDF：分层覆盖 service（PDF 字节流 `%PDF` 头、STSong 中文字体、ASCII 文件名、批次不存在 5004、批次编号缺失 1001、导出写操作日志）与 route（接口 69 响应头 `application/pdf` + 下载文件名 + `no-store`、管理员+操作员白名单、质检员 1003、参数透传、接口 43 仍独立注册）。复用现有 16 张表不建新表，不改动接口 43 质检报告行为。OCR 无关；报告含批次/流转/温湿度/告警/质检/设备六类数据，每类明细上限 200 条、长文本折行、自动翻页。
+新增 `cold_chain/tests/test_trace_report.py`（12 项），验证接口 69 全链路溯源报告 PDF：分层覆盖 service（PDF 字节流 `%PDF` 头、STSong 中文字体、ASCII 文件名、批次不存在 5004、批次编号缺失 1001、导出写操作日志）与 route（接口 69 响应头 `application/pdf` + 下载文件名 + `no-store`、管理员+操作员白名单、质检员 1003、参数透传、接口 43 仍独立注册）。复用现有 18 张表不建新表，不改动接口 43 质检报告行为。OCR 无关；报告含批次/流转/温湿度/告警/质检/设备六类数据，每类明细上限 200 条、长文本折行、自动翻页。
 
 ## 8.6 Prometheus 指标埋点（路线 B-1）
 
-新增 `cold_chain/metrics/` 包与 `cold_chain/tests/test_metrics.py`（11 项），非侵入式埋点：不改动 69 个业务接口、16 张表与业务规则，仅通过 `init_metrics(app)` 注入 before/after/teardown 钩子与 `/metrics` 运维端点（非 `/api` 前缀，不计入业务接口）。四类指标：`coldchain_http_requests_total`（method/endpoint/status）、`coldchain_http_request_duration_seconds`（method/endpoint）、`coldchain_http_requests_in_flight`、`coldchain_business_errors_total`（error_code）。测试覆盖：指标定义/标签/文本导出、埋点函数 fail-open、钩子计数平衡、`/metrics` 端点、埋点异常不阻断业务。依赖 `prometheus_client==0.21.1`（精确版本，写入 `cold_chain/requirements.txt`）。prometheus_client 缺失时降级为 no-op，绝不阻断业务。
+新增 `cold_chain/metrics/` 包与 `cold_chain/tests/test_metrics.py`（11 项），非侵入式埋点：不改动 77 个业务接口、18 张表与业务规则，仅通过 `init_metrics(app)` 注入 before/after/teardown 钩子与 `/metrics` 运维端点（非 `/api` 前缀，不计入业务接口）。四类指标：`coldchain_http_requests_total`（method/endpoint/status）、`coldchain_http_request_duration_seconds`（method/endpoint）、`coldchain_http_requests_in_flight`、`coldchain_business_errors_total`（error_code）。测试覆盖：指标定义/标签/文本导出、埋点函数 fail-open、钩子计数平衡、`/metrics` 端点、埋点异常不阻断业务。依赖 `prometheus_client==0.21.1`（精确版本，写入 `cold_chain/requirements.txt`）。prometheus_client 缺失时降级为 no-op，绝不阻断业务。
 
 ## 8.7 结构化日志（路线 B-2）
 
-新增 `cold_chain/logging_config/` 包与 `cold_chain/tests/test_struct_logging.py`（11 项），非侵入式结构化日志：不改动 69 个业务接口、16 张表与业务规则，也不改动任何现有 `logging.*` 调用点，仅通过 `init_structured_logging(app)` 替换根 logger 的 handler 实现全局 JSON 化。`JsonFormatter` 输出单行 JSON（time/level/logger/message/request_id，ERROR 含 exception 栈），`RequestIdFilter` 从网关绑定的请求 ID（共享 `gateway.constants.G_REQUEST_ID`）注入链路标识；分级落盘用 5 个 RotatingFileHandler（debug/info/warning/error/critical，单文件 5MB / 备份 3 份）。测试覆盖：JSON 字段、请求 ID 绑定、异常栈、无请求上下文降级、Formatter/Filter fail-open、分级 handler 挂载、幂等初始化、bad path 降级。结构化日志与业务操作日志（t_operation_log）是两条独立链路，互不干扰；本模块不写数据库。任何日志组件异常一律降级，绝不阻断业务（fail-open）。
+新增 `cold_chain/logging_config/` 包与 `cold_chain/tests/test_struct_logging.py`（11 项），非侵入式结构化日志：不改动 77 个业务接口、18 张表与业务规则，也不改动任何现有 `logging.*` 调用点，仅通过 `init_structured_logging(app)` 替换根 logger 的 handler 实现全局 JSON 化。`JsonFormatter` 输出单行 JSON（time/level/logger/message/request_id，ERROR 含 exception 栈），`RequestIdFilter` 从网关绑定的请求 ID（共享 `gateway.constants.G_REQUEST_ID`）注入链路标识；分级落盘用 5 个 RotatingFileHandler（debug/info/warning/error/critical，单文件 5MB / 备份 3 份）。测试覆盖：JSON 字段、请求 ID 绑定、异常栈、无请求上下文降级、Formatter/Filter fail-open、分级 handler 挂载、幂等初始化、bad path 降级。结构化日志与业务操作日志（t_operation_log）是两条独立链路，互不干扰；本模块不写数据库。任何日志组件异常一律降级，绝不阻断业务（fail-open）。
 
 ## 8.8 Alembic 数据迁移基线（路线 B-3）
 
-新增 `cold_chain/alembic.ini`、`cold_chain/migrations/`（env.py、script.py.mako、versions/000000000001_baseline.py、README.md）与 `cold_chain/tests/test_alembic.py`（10 项），建立数据库版本管理能力，**不修改现有 16 张业务表结构**：基线 revision 的 `upgrade()`/`downgrade()` 均为 no-op（不执行任何 DDL），`target_metadata = None` 避免 autogenerate 误生成改动业务表的迁移；已有库用 `alembic stamp head` 标记基线。连接串不硬编码——`env.py` 从 `config.get_database_config()` 动态构造，敏感信息仍走 config.ini；版本表独立（`alembic_version`），不触碰业务表。fail-open：迁移工具不接入 app.py 启动流程，仅显式运行 alembic 命令时执行，配置缺失报清晰错误不静默连错库。测试覆盖：ini 配置无硬编码连接串、基线 head 唯一、upgrade/downgrade no-op 不产 DDL、DSN 动态构造、配置异常 fail-open。依赖 `alembic==1.14.1`（精确版本）。验证：`alembic heads` 输出 `000000000001 (head)`，schema 仍 16 张表、业务接口仍 69。
+新增 `cold_chain/alembic.ini`、`cold_chain/migrations/`（env.py、script.py.mako、versions/000000000001_baseline.py、README.md）与 `cold_chain/tests/test_alembic.py`（10 项），建立数据库版本管理能力，**不修改现有 18 张业务表结构**：基线 revision 的 `upgrade()`/`downgrade()` 均为 no-op（不执行任何 DDL），`target_metadata = None` 避免 autogenerate 误生成改动业务表的迁移；已有库用 `alembic stamp head` 标记基线。连接串不硬编码——`env.py` 从 `config.get_database_config()` 动态构造，敏感信息仍走 config.ini；版本表独立（`alembic_version`），不触碰业务表。fail-open：迁移工具不接入 app.py 启动流程，仅显式运行 alembic 命令时执行，配置缺失报清晰错误不静默连错库。测试覆盖：ini 配置无硬编码连接串、基线 head 唯一、upgrade/downgrade no-op 不产 DDL、DSN 动态构造、配置异常 fail-open。依赖 `alembic==1.14.1`（精确版本）。验证：`alembic heads` 输出 `000000000001 (head)`，schema 仍 18 张表、业务接口仍 77。
 
 ## 8.9 Docker Compose 部署配置（路线 B-4）
 
