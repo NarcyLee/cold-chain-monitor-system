@@ -1033,12 +1033,22 @@ def test_all_50_api_endpoints_registered():
 
 
 def test_every_api_has_login_protection():
-    """除登录外，每个 /api 接口都经 check_permission（抽样验证鉴权已挂载）。"""
+    """除公开入口外，每个 /api 接口都经 check_permission（抽样验证鉴权已挂载）。
+
+    FR-24 新增发送验证码 / 验证码登录 / 忘记密码三个匿名公开入口，纳入白名单，
+    其余全部接口的 401 断言不变。
+    """
+    public_api = {
+        "/api/auth/login",
+        "/api/auth/sms-code",
+        "/api/auth/sms-login",
+        "/api/auth/reset-password",
+    }
     app = _build_app()
     protected = [
         rule
         for rule in app.url_map.iter_rules()
-        if str(rule.rule).startswith("/api") and rule.rule != "/api/auth/login"
+        if str(rule.rule).startswith("/api") and rule.rule not in public_api
     ]
     # 逐接口匿名访问：全部应被拦截为 401 / 1002
     client = app.test_client()

@@ -3,7 +3,7 @@
     <view class="card">
       <view class="card-title">员工邀请码注册</view>
       <view class="desc">
-        请输入企业超级管理员生成的邀请码；注册成功后自动归属对应企业并分配邀请码指定角色。
+        请输入企业名称与企业超级管理员生成的邀请码；企业名须与邀请码所属企业一致，注册成功后自动归属对应企业并分配邀请码指定角色。
       </view>
 
       <view class="field-label">服务器地址</view>
@@ -11,6 +11,14 @@
         v-model="server_url"
         class="field"
         placeholder="如 http://192.168.1.100:5000"
+      />
+
+      <view class="field-label">企业名称</view>
+      <input
+        v-model="form.enterprise_name"
+        class="field"
+        maxlength="128"
+        placeholder="须与邀请码所属企业一致"
       />
 
       <view class="field-label">账号</view>
@@ -68,7 +76,7 @@ export default {
   data() {
     return {
       server_url: "",
-      form: { username: "", password: "", invite_code: "" },
+      form: { enterprise_name: "", username: "", password: "", invite_code: "" },
       error: "",
       loading: false,
       result: null,
@@ -99,11 +107,12 @@ export default {
     async submit() {
       this.error = "";
       this.result = null;
+      const enterprise_name = String(this.form.enterprise_name || "").trim();
       const username = String(this.form.username || "").trim();
       const password = String(this.form.password || "");
       const invite_code = String(this.form.invite_code || "").trim();
-      if (!username || !password || !invite_code) {
-        this.error = "账号、密码与邀请码均为必填";
+      if (!enterprise_name || !username || !password || !invite_code) {
+        this.error = "企业名称、账号、密码与邀请码均为必填";
         return;
       }
       if (password.length < 8) {
@@ -119,12 +128,13 @@ export default {
       this.loading = true;
       try {
         const data = await api.post("/enterprise/employee-register", {
+          enterprise_name,
           username,
           password,
           invite_code,
         });
         this.result = data;
-        this.form = { username: "", password: "", invite_code: "" };
+        this.form = { enterprise_name: "", username: "", password: "", invite_code: "" };
         uni.showToast({ title: "员工注册成功", icon: "success" });
       } catch (err) {
         this.error = (err && err.message) || "员工注册失败";

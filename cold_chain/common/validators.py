@@ -11,10 +11,16 @@
 import re
 
 from common.constants import EPSILON
-from common.exception import ValidationError
+from common.exception import InvalidPhoneError, ValidationError
 
 # 账号：字母开头，允许字母数字下划线，长度 3~32
 _USERNAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9_]{2,31}$")
+
+# 中国大陆手机号：1 开头，第二位 3~9，共 11 位数字
+_PHONE_PATTERN = re.compile(r"^1[3-9][0-9]{9}$")
+
+# 6 位数字模拟验证码
+_SMS_CODE_PATTERN = re.compile(r"^[0-9]{6}$")
 
 # 数值转换失败统一的提示，避免重复字符串
 _NUMBER_TYPES = (int, float)
@@ -112,4 +118,20 @@ def validate_username(username):
     text = require_not_blank(username, "账号")
     if not _USERNAME_PATTERN.match(text):
         raise ValidationError("账号须以字母开头，仅含字母、数字、下划线，长度 3~32")
+    return text
+
+
+def validate_phone(phone):
+    """手机号格式校验：11 位中国大陆手机号，空值或格式非法均抛 9201。"""
+    text = "" if phone is None else str(phone).strip()
+    if not _PHONE_PATTERN.match(text):
+        raise InvalidPhoneError()
+    return text
+
+
+def validate_sms_code(code):
+    """模拟验证码格式校验：6 位数字，非法抛 1001。"""
+    text = require_not_blank(code, "验证码")
+    if not _SMS_CODE_PATTERN.match(text):
+        raise ValidationError("验证码须为 6 位数字")
     return text

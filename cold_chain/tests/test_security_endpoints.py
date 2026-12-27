@@ -86,13 +86,23 @@ def _concrete_path(rule):
 
 
 def _protected_endpoints():
-    """枚举除登录外的全部 /api 接口，返回 (方法, 路径) 列表。"""
+    """枚举除公开入口外的全部 /api 接口，返回 (方法, 路径) 列表。
+
+    FR-24 新增发送验证码 / 验证码登录 / 忘记密码三个匿名公开入口，纳入白名单，
+    其余全部接口的 401 断言不变。
+    """
+    public_api = {
+        "/api/auth/login",
+        "/api/auth/sms-code",
+        "/api/auth/sms-login",
+        "/api/auth/reset-password",
+    }
     app = _build_app()
     endpoints = []
     for rule in app.url_map.iter_rules():
         if not str(rule.rule).startswith("/api"):
             continue
-        if rule.rule == "/api/auth/login":
+        if rule.rule in public_api:
             continue
         methods = sorted(rule.methods - {"HEAD", "OPTIONS"})
         for method in methods:

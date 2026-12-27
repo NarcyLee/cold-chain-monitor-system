@@ -14,8 +14,46 @@
         <div class="mt-2"><span class="badge text-bg-secondary" id="profile-role">-</span></div>
       </div>
     </div>
+    <div class="card">
+      <div class="card-body">
+        <h6 class="mb-3">所属企业</h6>
+        <div id="profile-enterprise-box">
+          <div class="small text-muted">企业名称</div>
+          <div class="fw-semibold mb-2" id="profile-enterprise-name">-</div>
+          <div class="small text-muted">企业 ID</div>
+          <div id="profile-enterprise-id">-</div>
+        </div>
+        <div class="alert alert-info py-2 small mb-0 d-none" id="profile-legacy-hint">
+          当前为历史存量账号，未归属任何企业，享有原有全量数据视图。
+        </div>
+      </div>
+    </div>
   </div>
   <div class="col-md-8">
+    <div class="card mb-3">
+      <div class="card-body">
+        <h6 class="mb-3">绑定手机号</h6>
+        <p class="text-muted small">绑定后可使用「手机号 + 验证码」登录或找回密码；手机号全局唯一。课设模拟验证码将直接显示在提示区。</p>
+        <div class="mb-2" id="profile-phone-current">当前手机号：-</div>
+        <form class="row g-2 align-items-end" id="phone-form">
+          <div class="col-md-4">
+            <label class="form-label" for="phone-input">手机号</label>
+            <input class="form-control" id="phone-input" maxlength="11" inputmode="numeric" placeholder="11 位手机号">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="phone-code-input">验证码</label>
+            <div class="input-group">
+              <input class="form-control" id="phone-code-input" maxlength="6" inputmode="numeric" placeholder="6 位验证码">
+              <button class="btn btn-outline-primary" type="button" id="phone-code-btn">获取验证码</button>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <button class="btn btn-primary w-100" type="submit">绑定手机号</button>
+          </div>
+        </form>
+        <div class="form-text mt-2" id="phone-code-hint"></div>
+      </div>
+    </div>
     <div class="card mb-3">
       <div class="card-body">
         <h6 class="mb-3">修改昵称</h6>

@@ -62,3 +62,11 @@ def upload_avatar():
     """上传本人头像：类型白名单（9106）、大小上限（9107）、uuid 重命名落盘。"""
     user_id = _current_user_id()
     return success(profile_service.upload_avatar(user_id, request.files.get("file")))
+
+
+@profile_bp.post("/profile/phone")
+def bind_phone():
+    """绑定本人手机号：格式/唯一校验（9201/9202）+ 验证码（9204/9205）。"""
+    user_id = _current_user_id()
+    data = request.get_json() or {}
+    return success(profile_service.bind_phone(user_id, data, request.remote_addr))

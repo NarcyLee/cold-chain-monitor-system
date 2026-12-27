@@ -1,2 +1,7 @@
-# 桌面端打包依赖（与 cold_chain/requirements.txt 独立，仅构建 exe 时需要）
+# 桌面端打包依赖（与 cold_chain/requirements.txt 独立，仅构建 exe 时需要；pywin32 由环境预装）
 pyinstaller==6.16.0
+pywebview==6.2.1
+pythonnet==3.2.1
+bottle==0.13.5
+proxy_tools==0.1.0
+clr_loader==0.3.1

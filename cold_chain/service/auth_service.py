@@ -2,18 +2,32 @@
 
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from common.constants import ROLE_ADMIN, ROLE_ENTERPRISE_ADMIN, STATUS_USER_ENABLED
+from common.constants import (
+    MUST_CHANGE_YES,
+    ROLE_ADMIN,
+    ROLE_ENTERPRISE_ADMIN,
+    SMS_SCENE_LOGIN,
+    SMS_SCENE_RESET_PASSWORD,
+    STATUS_USER_ENABLED,
+)
 from common.exception import (
     AccountDisabledError,
+    AccountExistsError,
+    AccountNotFoundError,
     AccountOrPasswordError,
     ForbiddenError,
+    ForceChangeNotAllowedError,
+    ForceChangeRequiredError,
+    PhoneNotBoundError,
     UnauthorizedError,
 )
 from common.jwt_util import generate_token, revoke_token
 from common.jwt_util import verify_token as _verify_token
 from common.tenant import reset_current_enterprise_id, set_current_enterprise_id
 from dto.auth_dto import LoginDTO
+from dto.sms_auth_dto import ForceChangeDTO, PasswordResetBySmsDTO, SmsLoginDTO
 from model import user_model
+from service import sms_service
 from service.log_service import write_log
 
 
@@ -47,6 +61,77 @@ def login(username, password, ip):
     return {"token": token, "user": safe_user}
 
 
+def _login_success(user, log_action, log_content, ip):
+    """登录成功统一签发 token、写日志并返回不含密码哈希的用户信息。"""
+    token = generate_token(user)
+    write_log(user["username"], log_action, log_content, ip)
+    safe_user = {k: v for k, v in user.items() if k != "password_hash"}
+    return {"token": token, "user": safe_user}
+
+
+def login_by_sms(phone, code, ip):
+    """手机号 + 模拟验证码登录：账号不存在按 9206，禁用按 2002，验证码错误按 9204/9205。
+
+    不改动密码登录能力，作为独立入口叠加；登录成功后返回 must_change 标记供前端强制跳转。
+    """
+    reset_current_enterprise_id()
+    dto = SmsLoginDTO.from_dict({"phone": phone, "code": code})
+    user = user_model.get_user_by_phone(dto.phone)
+    if not user:
+        raise PhoneNotBoundError()
+    if user.get("status") != STATUS_USER_ENABLED:
+        raise AccountDisabledError()
+    sms_service.verify_code(dto.phone, dto.code, SMS_SCENE_LOGIN)
+    return _login_success(user, "sms_login", "手机号验证码登录", ip)
+
+
+def reset_password_by_sms(phone, code, new_password, ip):
+    """忘记密码：手机号验证码校验通过后重置密码（9206/9204/9205）。"""
+    reset_current_enterprise_id()
+    dto = PasswordResetBySmsDTO.from_dict(
+        {"phone": phone, "code": code, "new_password": new_password}
+    )
+    user = user_model.get_user_by_phone(dto.phone)
+    if not user:
+        raise PhoneNotBoundError()
+    sms_service.verify_code(dto.phone, dto.code, SMS_SCENE_RESET_PASSWORD)
+    user_model.update_user(
+        user["id"], {"password_hash": hash_password(dto.new_password)}
+    )
+    write_log(user["username"], "reset_password_by_sms", "手机号验证码重置密码", ip)
+    return {"id": user["id"], "username": user["username"]}
+
+
+def force_change_on_first_login(user_id, data, ip):
+    """企业负责人首次登录强制修改账号名称、新密码与可选昵称。
+
+    仅在账号 must_change=1 时允许执行（否则 9208）；修改后清除标记并返回新 token，
+    确保后续请求使用更新后的账号名与密码哈希。
+    """
+    reset_current_enterprise_id()
+    user = user_model.get_user_by_id(user_id)
+    if not user:
+        raise AccountNotFoundError()
+    if user.get("must_change") != MUST_CHANGE_YES:
+        raise ForceChangeNotAllowedError()
+    dto = ForceChangeDTO.from_dict(data)
+    if dto.username != user["username"]:
+        existing = user_model.get_user_by_username(dto.username)
+        if existing and existing["id"] != user["id"]:
+            raise AccountExistsError()
+    fields = {
+        "username": dto.username,
+        "password_hash": hash_password(dto.new_password),
+        "must_change": 0,
+    }
+    if dto.nickname:
+        fields["nickname"] = dto.nickname
+    user_model.update_user(user["id"], fields)
+    updated = user_model.get_user_by_id(user["id"])
+    write_log(updated["username"], "force_change_first_login", "首次登录修改账号与密码", ip)
+    return _login_success(updated, "force_change_first_login", "重新签发登录态", ip)
+
+
 def logout(token):
     """退出登录，使 token 失效。"""
     return revoke_token(token)
@@ -57,12 +142,15 @@ def verify_token(token):
     return _verify_token(token)
 
 
-def check_permission(token, allow_roles):
+def check_permission(token, allow_roles, allow_must_change=False):
     """角色权限校验：未登录抛 1002，角色不在准入集合抛 1003 并写越权日志。
 
     allow_roles 支持单个角色字符串或角色字符串列表，内部统一转为列表。
     管理员不自动放行：批次流转、质检提交等接口管理员只读，是否允许
     由各接口显式声明的 allow_roles 决定，避免越权。
+
+    FR-24：must_change=1 的企业负责人首次登录时，除强制修改接口（显式传
+    allow_must_change=True）外，访问任何业务接口均抛 9207，真正锁定系统入口。
     """
     # 每次权限校验先清空租户上下文，防止上一请求的上下文串扰
     reset_current_enterprise_id()
@@ -74,6 +162,9 @@ def check_permission(token, allow_roles):
     user = user_model.get_user_by_id(payload.get("user_id"))
     if not user or user.get("status") != STATUS_USER_ENABLED:
         raise UnauthorizedError()
+
+    if user.get("must_change") == MUST_CHANGE_YES and not allow_must_change:
+        raise ForceChangeRequiredError()
 
     if isinstance(allow_roles, str):
         allow_roles = [allow_roles]

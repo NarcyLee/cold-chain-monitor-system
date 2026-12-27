@@ -10,10 +10,18 @@
 import uuid
 from pathlib import Path
 
-from common.exception import AccountNotFoundError, AvatarTooLargeError, AvatarTypeError
+from common.constants import SMS_SCENE_BIND_PHONE
+from common.exception import (
+    AccountNotFoundError,
+    AvatarTooLargeError,
+    AvatarTypeError,
+    PhoneAlreadyBoundError,
+)
 from config.config import BASE_DIR, get_avatar_config
 from dto.enterprise_dto import ProfileUpdateDTO
-from model import user_model
+from dto.sms_auth_dto import PhoneBindDTO
+from model import enterprise_model, user_model
+from service import sms_service
 from service.log_service import write_log
 
 
@@ -56,19 +64,56 @@ def _avatar_url(avatar_path):
 
 
 def get_profile(user_id):
-    """查询本人资料；不存在抛 2003。"""
+    """查询本人资料；不存在抛 2003。
+
+    FR-24：补充所属企业名称、企业ID、手机号与是否绑定企业标记，
+    以区分无企业的历史存量账号（enterprise_id 为空）。
+    """
     user = user_model.get_user_by_id(user_id)
     if not user:
         raise AccountNotFoundError()
+    enterprise_id = user.get("enterprise_id")
+    enterprise_name = None
+    if enterprise_id is not None:
+        try:
+            enterprise = enterprise_model.get_enterprise_by_id(enterprise_id)
+            if enterprise:
+                enterprise_name = enterprise.get("name")
+        except Exception:  # noqa: BLE001 - 企业名属展示增强，查询失败不阻断个人中心
+            enterprise_name = None
     return {
         "id": user["id"],
         "username": user["username"],
         "role": user["role"],
-        "enterprise_id": user.get("enterprise_id"),
+        "enterprise_id": enterprise_id,
+        "enterprise_name": enterprise_name,
+        "has_enterprise": enterprise_id is not None,
         "nickname": user.get("nickname") or user["username"],
         "avatar": user.get("avatar"),
         "avatar_url": _avatar_url(user.get("avatar")),
+        "phone": user.get("phone"),
+        "must_change": user.get("must_change") or 0,
     }
+
+
+def bind_phone(user_id, data, ip):
+    """绑定手机号：手机号格式与唯一校验 → 验证码校验（bind_phone 场景）→ 更新本人手机号。"""
+    user = user_model.get_user_by_id(user_id)
+    if not user:
+        raise AccountNotFoundError()
+    dto = PhoneBindDTO.from_dict(data)
+    existing = user_model.get_user_by_phone(dto.phone)
+    if existing and existing["id"] != user_id:
+        raise PhoneAlreadyBoundError()
+    sms_service.verify_code(dto.phone, dto.code, SMS_SCENE_BIND_PHONE)
+    try:
+        user_model.update_user(user_id, {"phone": dto.phone})
+    except Exception as exc:  # noqa: BLE001 - DB 唯一索引 uk_phone 并发兜底
+        if "uk_phone" in str(exc) or "Duplicate" in str(exc):
+            raise PhoneAlreadyBoundError()
+        raise
+    write_log(user["username"], "bind_phone", dto.phone, ip)
+    return get_profile(user_id)
 
 
 def update_nickname(user_id, data):

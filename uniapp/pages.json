@@ -19,6 +19,12 @@
       }
     },
     {
+      "path": "pages/guest-preview/guest-preview",
+      "style": {
+        "navigationBarTitleText": "游客预览"
+      }
+    },
+    {
       "path": "pages/batches/batches",
       "style": {
         "navigationBarTitleText": "批次查询"

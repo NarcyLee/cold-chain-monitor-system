@@ -86,12 +86,16 @@ class InviteCreateDTO(BaseDTO):
 
 
 class EmployeeRegisterDTO(BaseDTO):
-    """员工注册：账号 + 密码 + 邀请码（无邀请码不能注册普通员工账号）。"""
+    """员工注册：账号 + 密码 + 邀请码 + 企业名称（无邀请码不能注册普通员工账号）。
 
-    def __init__(self, username, password, invite_code):
+    企业名称须与邀请码所属企业一致（service 层校验，不一致 9111）。
+    """
+
+    def __init__(self, username, password, invite_code, enterprise_name):
         self.username = username
         self.password = password
         self.invite_code = invite_code
+        self.enterprise_name = enterprise_name
 
     @classmethod
     def parse(cls, data):
@@ -100,7 +104,10 @@ class EmployeeRegisterDTO(BaseDTO):
         invite_code = require_length(
             data.get("invite_code"), "邀请码", min_len=1, max_len=64
         )
-        return cls(username, password, invite_code)
+        enterprise_name = require_length(
+            data.get("enterprise_name"), "企业名称", min_len=2, max_len=128
+        )
+        return cls(username, password, invite_code, enterprise_name)
 
 
 class MemberUpdateDTO(BaseDTO):

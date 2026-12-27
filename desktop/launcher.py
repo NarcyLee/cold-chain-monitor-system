@@ -16,6 +16,8 @@
 
 import argparse
 import configparser
+import ctypes
+import hashlib
 import json
 import os
 import secrets
@@ -26,7 +28,6 @@ import sys
 import tempfile
 import threading
 import time
-import webbrowser
 from html import escape as html_escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -45,7 +46,7 @@ DEFAULT_VALUES = {
 EMBEDDED_STATE_FILE = ".coldtrace-local-mysql.json"
 EMBEDDED_DATA_DIR = "mysql_data"
 EMBEDDED_PORT_START = 33306
-EXPECTED_TABLE_COUNT = 20
+EXPECTED_TABLE_COUNT = 21
 
 # Windows 下隐藏子进程控制台窗口（非 Windows 环境为 0）
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -426,6 +427,99 @@ def _pick_free_port(start=EMBEDDED_PORT_START, count=80):
     raise RuntimeError("未找到可用的本地 MySQL 端口")
 
 
+_SINGLE_INSTANCE_MUTEX = None
+
+
+def _acquire_single_instance_mutex(app_dir):
+    """进程级单实例互斥锁（Win32 命名 Mutex，按应用目录区分）。
+
+    在数据库初始化之前获取，避免并发双击时两个进程同时进入
+    _ensure_embedded_mysql 而共用同一私有 MySQL；锁由进程持有至退出自动释放。
+    返回 True 表示本进程获得独占启动权，False 表示已有实例正在运行/启动。
+    """
+    global _SINGLE_INSTANCE_MUTEX
+    try:
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.CreateMutexW.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_int,
+            ctypes.c_wchar_p,
+        ]
+        kernel32.CreateMutexW.restype = ctypes.c_void_p
+        kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+        kernel32.CloseHandle.restype = ctypes.c_int
+        token = hashlib.md5(str(Path(app_dir).resolve()).encode("utf-8")).hexdigest()[
+            :12
+        ]
+        name = "Local\\ColdTrace_SingleInstance_%s" % token
+        handle = kernel32.CreateMutexW(None, 0, name)
+        if not handle:
+            return True
+        if ctypes.get_last_error() == 183:  # ERROR_ALREADY_EXISTS
+            kernel32.CloseHandle(handle)
+            return False
+        _SINGLE_INSTANCE_MUTEX = handle
+        return True
+    except Exception:  # noqa: BLE001 - 非 Windows 或 API 不可用时降级为不阻塞
+        return True
+
+
+def _wait_for_existing_instance(app_dir, timeout=45):
+    """等待正在启动的已有实例写出可用的登录 URL（用于并发双击场景）。"""
+    import urllib.request
+
+    url_file = Path(app_dir) / "login-url.txt"
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        try:
+            url = url_file.read_text(encoding="utf-8").strip()
+        except OSError:
+            url = ""
+        if url:
+            try:
+                with urllib.request.urlopen(url, timeout=2) as resp:
+                    if resp.status == 200 and "ColdTrace" in resp.read(4096).decode(
+                        "utf-8", "ignore"
+                    ):
+                        return url
+            except Exception:  # noqa: BLE001 - 实例尚未就绪，继续等待
+                pass
+        time.sleep(0.5)
+    return None
+
+
+def _detect_running_instance(app_dir, app_port=5000):
+    """检测是否已有 ColdTrace 桌面服务在运行，返回登录 URL 或 None。
+
+    双击多次时避免重复拉起多个 Flask / 私有 MySQL 实例导致端口与配置竞争
+    （5000 业务端口与 8765 控制台端口为本实例配套，主服务在跑即代表实例存活）。
+    仅当候选端口的 /login 返回包含 ColdTrace 的页面时才认定为已有实例，
+    避免误判占用相同端口的其他程序。
+    """
+    import urllib.request
+
+    candidates = []
+    url_file = Path(app_dir) / "login-url.txt"
+    if url_file.exists():
+        try:
+            candidates.append(url_file.read_text(encoding="utf-8").strip())
+        except OSError:
+            pass
+    candidates.append("http://127.0.0.1:%d/login" % int(app_port))
+    for url in candidates:
+        if not url:
+            continue
+        try:
+            with urllib.request.urlopen(url, timeout=2) as resp:
+                if resp.status == 200 and "ColdTrace" in resp.read(4096).decode(
+                    "utf-8", "ignore"
+                ):
+                    return url
+        except Exception:  # noqa: BLE001 - 端口空闲或非 ColdTrace 服务，继续探测
+            continue
+    return None
+
+
 def _ping_mysql(port, password, timeout=2):
     """尝试连接私有 MySQL 实例，用于就绪探测。"""
     try:
@@ -652,8 +746,15 @@ def _ensure_embedded_mysql(app_dir):
 
 
 def _stop_embedded_mysql(handle):
-    """关闭私有 MySQL 实例（优先 SQL SHUTDOWN，其次结束子进程）。"""
+    """仅关闭由本实例拉起的私有 MySQL，绝不误关被其他实例复用的共享实例。
+
+    handle["proc"] 为 None 表示本次启动复用了已运行的 mysqld（_ensure_embedded_mysql
+    中 _ping_mysql 命中即返回 proc=None）。此时若仍执行 SQL SHUTDOWN，会连带关闭
+    另一存活 ColdTrace 实例正在使用的私有库，导致其业务接口报 2003「服务端内部错误」。
+    """
     if not handle:
+        return
+    if handle.get("proc") is None:
         return
     port = handle.get("port")
     password = handle.get("password")
@@ -709,6 +810,31 @@ def _default_external_values():
     return values
 
 
+def _can_connect_database(values):
+    """降级前校验外部 MySQL 连接是否真实可用，避免保存必错配置导致误导。"""
+    import pymysql
+
+    try:
+        conn = pymysql.connect(
+            host=values["host"],
+            port=int(values["port"]),
+            user=values["user"],
+            password=values["password"],
+            charset="utf8mb4",
+            connect_timeout=3,
+        )
+    except Exception:  # noqa: BLE001 - 连接失败即判定不可用
+        return False
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT 1")
+            return cursor.fetchone() is not None
+    except Exception:  # noqa: BLE001 - 认证或查询失败同样判定不可用
+        return False
+    finally:
+        conn.close()
+
+
 def _embedded_config_values(app_dir, config_path, handle):
     """由私有 MySQL 句柄生成配置，保留已有 config.ini 的 token 密钥。"""
     existing = _read_values(config_path) if config_path.exists() else {}
@@ -760,15 +886,23 @@ def _prepare_runtime(app_dir, config_path, explicit_config=None):
         values = _embedded_config_values(app_dir, config_path, handle)
         _save_config(config_path, values, app_dir)
         return values, handle
-    except Exception as exc:  # noqa: BLE001 - 降级到外部 MySQL 配置
-        _write_error_log(app_dir, "私有数据库不可用，降级外部 MySQL：%s" % exc)
+    except Exception as exc:  # noqa: BLE001 - 尝试降级到外部 MySQL
+        _write_error_log(app_dir, "私有数据库不可用，尝试降级外部 MySQL：%s" % exc)
         values = _default_external_values()
+        # 防护②：降级前先校验外部 MySQL 连接，失败则不保存必错配置、直接报错，
+        # 避免带病启动 Flask 后在业务接口上报 1045「服务端内部错误」
+        if not _can_connect_database(values):
+            raise RuntimeError(
+                "私有数据库初始化失败，且外部 MySQL %s:%s 无法连接（请检查本机 MySQL "
+                "或清理 mysql_data 后重试）；已跳过写入错误配置：%s"
+                % (values["host"], values["port"], exc)
+            ) from exc
         _save_config(config_path, values, app_dir)
         return values, None
 
 
 def _database_ready(values):
-    """检查目标演示库是否存在、20 张表齐全且已有账号数据。"""
+    """检查目标演示库是否存在、21 张表齐全且已有账号数据。"""
     import pymysql
 
     kwargs = {
@@ -803,7 +937,7 @@ def _database_ready(values):
 
 
 def _initialize_database(app_dir):
-    """建库、建 20 张表并预置演示账号/档案/字典；返回数据库名。
+    """建库、建 21 张表并预置演示账号/档案/字典；返回数据库名。
 
     调用前须已通过 config.load_config 加载当前 config.ini；仅作用于名称含
     demo 或 test 的库（由 init_env._assert_demo_database 安全护栏保证）。
@@ -1032,6 +1166,8 @@ def _run_self_test(app_dir):
             ("/login", 200, "游客预览"),
             ("/enterprise-register", 200, "企业注册"),
             ("/employee-register", 200, "员工注册"),
+            ("/forgot-password", 200, "忘记密码"),
+            ("/force-change", 200, "首次登录"),
             ("/profile", 200, "个人中心"),
             ("/invites", 200, "邀请码"),
             ("/maintenance", 200, "维保工单"),
@@ -1042,7 +1178,10 @@ def _run_self_test(app_dir):
                 200,
                 None,
             ),
-            ("/static/js/pages/login.js", 200, None),
+            ("/static/js/pages/login.js", 200, "sms-code"),
+            ("/static/js/pages/forgot-password.js", 200, "reset-password"),
+            ("/static/js/pages/force-change.js", 200, "force-change"),
+            ("/static/js/pages/profile.js", 200, "phone"),
             ("/static/img/default-avatar.svg", 200, None),
         )
         for path, expected, keyword in checks:
@@ -1057,6 +1196,11 @@ def _run_self_test(app_dir):
         import init_env  # noqa: F401 - 验证打包包含初始化模块
 
         lines.append("init_env import: passed=True")
+        # 校验内嵌窗口依赖（pywebview + WebView2 后端）随包可导入
+        import webview  # noqa: F401 - 验证打包包含 pywebview
+        from webview.platforms import edgechromium  # noqa: F401
+
+        lines.append("pywebview/edgechromium import: passed=True")
         control_page = _render_control_page("http://127.0.0.1:5000/login", False, "测试")
         ui_ok = "ColdTrace 控制台" in control_page and "数据库自动初始化" in control_page
         ok = ok and ui_ok
@@ -1128,12 +1272,53 @@ def _run_auto_test(app_dir):
         )
         batches_body = batches.get_json() or {}
         lines.append("GET /api/batches with token code=%s" % batches_body.get("code"))
+        # FR-24 新增能力自检：个人中心企业展示、模拟验证码发送与频控、新页面可达
+        profile = client.get(
+            "/api/profile", headers={"Authorization": "Bearer " + token}
+        )
+        profile_body = profile.get_json() or {}
+        profile_ok = (
+            profile.status_code == 200
+            and profile_body.get("code") == 0
+            and "has_enterprise" in profile_body.get("data", {})
+        )
+        lines.append("GET /api/profile (FR-24) code=%s" % profile_body.get("code"))
+        sms = client.post(
+            "/api/auth/sms-code",
+            json={"phone": "13800138000", "scene": "login"},
+        )
+        sms_body = sms.get_json() or {}
+        sms_ok = (
+            sms.status_code == 200
+            and sms_body.get("code") == 0
+            and "dev_code" in sms_body.get("data", {})
+        )
+        lines.append("POST /api/auth/sms-code (FR-24) code=%s" % sms_body.get("code"))
+        sms_again = client.post(
+            "/api/auth/sms-code",
+            json={"phone": "13800138000", "scene": "login"},
+        )
+        freq_ok = (sms_again.get_json() or {}).get("code") == 9203
+        lines.append(
+            "POST /api/auth/sms-code freq (FR-24) code=%s"
+            % (sms_again.get_json() or {}).get("code")
+        )
+        forgot_page = client.get("/forgot-password")
+        force_page = client.get("/force-change")
+        pages_ok = forgot_page.status_code == 200 and force_page.status_code == 200
+        lines.append(
+            "GET /forgot-password & /force-change (FR-24) passed=%s" % pages_ok
+        )
         ok = (
             login_page.status_code == 200
             and "游客预览" in login_page.get_data(as_text=True)
             and preview_page.status_code == 200
             and login_ok
             and batches_body.get("code") == 0
+            and profile_ok
+            and sms_ok
+            and freq_ok
+            and pages_ok
         )
     except Exception as exc:  # noqa: BLE001 - 自检需输出完整异常
         ok = False
@@ -1181,10 +1366,112 @@ def _run_headless(args, resource_dir, app_dir):
         return 1
 
 
+def _create_desktop_shortcut(app_dir):
+    """在桌面生成 ColdTrace.lnk 快捷方式（幂等，已存在则跳过）。
+
+    仅使用 pywin32（WScript.Shell COM），不依赖 tkinter；打包后指向 exe 自身，
+    源码模式指向当前 Python 解释器与 launcher.py。返回快捷方式路径或 None。
+    """
+    exe_path = Path(sys.executable).resolve()
+    frozen = bool(getattr(sys, "frozen", False))
+    target = str(exe_path)
+    arguments = ""
+    work_dir = str(exe_path.parent)
+    if not frozen:
+        launcher_path = Path(__file__).resolve()
+        arguments = '"%s"' % launcher_path
+        work_dir = str(launcher_path.parent)
+    try:
+        import win32com.client
+
+        shell = win32com.client.Dispatch("WScript.Shell")
+        desktop = Path(str(shell.SpecialFolders("Desktop")))
+        lnk_path = desktop / ("%s.lnk" % APP_TITLE)
+        if lnk_path.exists():
+            return str(lnk_path)
+        shortcut = shell.CreateShortCut(str(lnk_path))
+        shortcut.Targetpath = target
+        shortcut.Arguments = arguments
+        shortcut.WorkingDirectory = work_dir
+        shortcut.Description = "ColdTrace 冷链两段溯源监测系统"
+        shortcut.IconLocation = "%s,0" % target
+        shortcut.save()
+        _write_error_log(app_dir, "桌面快捷方式已生成：%s" % lnk_path)
+        return str(lnk_path)
+    except Exception as exc:  # noqa: BLE001 - 快捷方式失败不影响主程序
+        _write_error_log(app_dir, "桌面快捷方式生成失败：%s" % exc)
+        return None
+
+
+def _focus_existing_window():
+    """重复启动时激活已有的 ColdTrace 内嵌窗口，不新开窗口。
+
+    仅调用 Win32 API（pywin32），不依赖 tkinter；找不到窗口时返回 None。
+    """
+    try:
+        import win32con
+        import win32gui
+
+        found = []
+
+        def _enum(hwnd, _):
+            if win32gui.IsWindowVisible(hwnd) and APP_TITLE in win32gui.GetWindowText(
+                hwnd
+            ):
+                found.append(hwnd)
+
+        win32gui.EnumWindows(_enum, None)
+        if found:
+            hwnd = found[0]
+            win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
+            try:
+                win32gui.SetForegroundWindow(hwnd)
+            except Exception:  # noqa: BLE001 - 前台焦点限制不影响单实例结果
+                pass
+            return hwnd
+    except Exception:  # noqa: BLE001 - 窗口查找失败不影响主流程
+        pass
+    return None
+
+
+def _open_app_window(url, app_dir):
+    """使用 pywebview 打开内嵌独立窗体（无浏览器地址栏），阻塞至窗口关闭。
+
+    Flask 服务由 main() 在后台线程运行；本函数在主线程调用 webview.start()，
+    Windows 下使用系统内置 WebView2（EdgeChromium）后端，无需 tkinter。
+    """
+    import webview
+
+    window = webview.create_window(
+        "%s 冷链两段溯源监测系统" % APP_TITLE,
+        url=url,
+        width=1280,
+        height=820,
+        min_size=(960, 620),
+        resizable=True,
+        background_color="#f3f7fb",
+        text_select=True,
+    )
+
+    def _on_closed():
+        try:
+            _write_error_log(app_dir, "内嵌窗口已关闭，准备退出服务")
+        except Exception:  # noqa: BLE001 - 退出清理尽力而为
+            pass
+
+    try:
+        window.events.closed += _on_closed
+    except Exception:  # noqa: BLE001 - 事件绑定失败不影响窗口展示
+        pass
+    webview.start()
+    return window
+
+
 def _parse_args(argv):
     parser = argparse.ArgumentParser(description="ColdTrace 桌面应用启动器")
     parser.add_argument("--config", help="指定 config.ini 路径（外部 MySQL）")
-    parser.add_argument("--no-browser", action="store_true", help="启动后不自动打开浏览器")
+    parser.add_argument("--no-browser", action="store_true", help="不打开内嵌窗口（仅后台服务）")
+    parser.add_argument("--shortcut", action="store_true", help="仅生成桌面快捷方式后退出")
     parser.add_argument("--headless", action="store_true", help="无窗口运行本地服务")
     parser.add_argument("--self-test", action="store_true", help="打包自检后退出")
     parser.add_argument("--auto-test", action="store_true", help="私有数据库全链路自检后退出")
@@ -1197,6 +1484,13 @@ def main(argv=None):
     resource_dir, app_dir = _resolve_paths()
     if str(resource_dir) not in sys.path:
         sys.path.insert(0, str(resource_dir))
+    # 源码模式下先把 argv[0] 规范化为绝对路径：pywebview 的 get_app_root()
+    # 依赖 sys.argv[0]，若 os.chdir 后仍为相对路径会被重复拼接导致路径不存在
+    if sys.argv and not Path(sys.argv[0]).is_absolute():
+        try:
+            sys.argv[0] = str(Path(sys.argv[0]).resolve())
+        except OSError:
+            pass
     try:
         os.chdir(str(app_dir))
     except OSError:
@@ -1207,8 +1501,45 @@ def main(argv=None):
         return _run_self_test(app_dir)
     if args.auto_test:
         return _run_auto_test(app_dir)
+    if args.shortcut:
+        ok = _create_desktop_shortcut(app_dir)
+        print("桌面快捷方式：%s" % (ok or "生成失败，请查看日志"))
+        return 0 if ok else 1
+
+    # 首次启动自动生成桌面快捷方式（幂等，已存在不覆盖）
+    _create_desktop_shortcut(app_dir)
+
+    # 防护⓪：进程级单实例互斥——在数据库初始化之前获取，避免并发双击时
+    # 两个进程共用同一私有 MySQL，其中一个退出把共享实例 SHUTDOWN 导致另一个报 2003
+    if not _acquire_single_instance_mutex(app_dir):
+        hwnd = _focus_existing_window()
+        if hwnd is None and not args.headless:
+            existing_url = _wait_for_existing_instance(app_dir)
+            if existing_url and not args.no_browser:
+                try:
+                    _open_app_window(existing_url, app_dir)
+                except Exception as exc:  # noqa: BLE001 - 窗口失败仅记录
+                    _write_error_log(app_dir, "打开已有实例窗口失败：%s" % exc)
+        _write_error_log(
+            app_dir,
+            "已有 ColdTrace 实例正在运行，激活/打开已有窗口后退出（hwnd=%s）" % hwnd,
+        )
+        return 0
+
     if args.headless:
         return _run_headless(args, resource_dir, app_dir)
+
+    # 防护①：单实例/端口检测——5000（及 login-url.txt 记录端口）已有 ColdTrace
+    # 实例在跑时以内嵌窗口打开已有登录页，不重复拉起 Flask 服务与私有 MySQL，
+    # 避免多实例端口/配置竞争（8765 控制台端口随主服务配套，主服务在跑即代表实例存活）
+    existing_url = _detect_running_instance(app_dir)
+    if existing_url:
+        hwnd = _focus_existing_window()
+        _write_error_log(
+            app_dir,
+            "检测到已有运行实例，激活已有窗口（hwnd=%s）后退出：%s" % (hwnd, existing_url),
+        )
+        return 0
 
     import config.config as config_module
 
@@ -1253,14 +1584,16 @@ def main(argv=None):
     (Path(app_dir) / "control-url.txt").write_text(control_url, encoding="utf-8")
     _write_error_log(app_dir, "桌面端已启动：%s" % url)
 
-    # 双击启动后直接跳转 Web 登录页
+    # 双击启动后以 pywebview 内嵌独立窗体打开登录页（无浏览器地址栏）；
+    # Flask 已在后台线程运行，本线程阻塞至窗口关闭后执行清理
     if not args.no_browser:
         try:
-            webbrowser.open(url)
-        except Exception:  # noqa: BLE001 - 浏览器打开失败不影响服务
-            pass
-
-    stop_event.wait()
+            _open_app_window(url, app_dir)
+        except Exception as exc:  # noqa: BLE001 - 窗口异常时保留服务并记日志
+            _write_error_log(app_dir, "内嵌窗口启动失败，服务仍在后台运行：%s" % exc)
+            stop_event.wait()
+    else:
+        stop_event.wait()
     time.sleep(0.2)
     try:
         server.shutdown()

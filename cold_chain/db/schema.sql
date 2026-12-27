@@ -1,6 +1,7 @@
 -- 冷链两段溯源监测系统建表脚本（支持重复执行：先删后建）
 -- 字符集 utf8mb4，引擎 InnoDB；t_env_data 联合唯一索引兜底重复上报幂等
 
+DROP TABLE IF EXISTS t_sms_code;
 DROP TABLE IF EXISTS t_enterprise_invite;
 DROP TABLE IF EXISTS t_enterprise;
 DROP TABLE IF EXISTS t_maintenance_order;
@@ -33,10 +34,14 @@ CREATE TABLE t_user (
     enterprise_id BIGINT UNSIGNED DEFAULT NULL COMMENT '所属企业主键（空=历史兼容老账号）',
     nickname      VARCHAR(64)     DEFAULT NULL COMMENT '个人昵称',
     avatar        VARCHAR(255)    DEFAULT NULL COMMENT '头像相对路径（空=使用默认头像）',
+    -- FR-24：手机号验证码登录 / 找回密码与负责人首次登录强制修改
+    phone         VARCHAR(20)     DEFAULT NULL COMMENT '绑定手机号（唯一，空=未绑定）',
+    must_change   TINYINT         NOT NULL DEFAULT 0 COMMENT '首次登录须强制修改账号与密码：1=是，0=否',
     PRIMARY KEY (id),
     UNIQUE KEY uk_username (username),
+    UNIQUE KEY uk_phone (phone),
     KEY idx_enterprise (enterprise_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户账号表（含多租户与个人中心字段）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户账号表（含多租户、个人中心与手机号字段）';
 
 CREATE TABLE t_operation_log (
     id             BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
@@ -372,3 +377,18 @@ CREATE TABLE t_enterprise_invite (
     KEY idx_enterprise (enterprise_id),
     KEY idx_expires (expires_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='企业邀请码表（FR-23）';
+
+-- 模拟短信验证码表（FR-24 授权新增）：课设内部模拟验证码服务，不接入真实第三方短信。
+-- 验证码按「手机号 + 场景」绑定，一次性使用、带有效期，防止跨场景复用与重放。
+CREATE TABLE t_sms_code (
+    id         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+    phone      VARCHAR(20)     NOT NULL COMMENT '目标手机号',
+    code       VARCHAR(6)      NOT NULL COMMENT '6位数字模拟验证码（课设演示用，不入真实短信通道）',
+    scene      VARCHAR(32)     NOT NULL COMMENT '场景：login/reset_password/bind_phone',
+    expires_at DATETIME        NOT NULL COMMENT '过期时间',
+    used       TINYINT         NOT NULL DEFAULT 0 COMMENT '是否已使用：0=未使用，1=已使用',
+    created_at DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (id),
+    KEY idx_phone_scene_created (phone, scene, created_at),
+    KEY idx_expires (expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='模拟短信验证码表（FR-24）';

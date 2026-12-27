@@ -10,15 +10,25 @@ from model.db import execute_query, execute_update
 
 # 查询列表时不返回 password_hash，避免敏感哈希外泄
 _LIST_COLUMNS = (
-    "id, username, role, status, created_at, enterprise_id, nickname, avatar"
+    "id, username, role, status, created_at, enterprise_id, nickname, avatar, "
+    "phone, must_change"
 )
 
 # 允许更新的字段白名单，防止外部传入非法字段名拼入 SET 子句
-_UPDATABLE = ("status", "role", "password_hash", "nickname", "avatar")
+_UPDATABLE = (
+    "status",
+    "role",
+    "password_hash",
+    "nickname",
+    "avatar",
+    "phone",
+    "must_change",
+    "username",
+)
 
 _USER_COLUMNS = (
     "id, username, password_hash, role, status, created_at, "
-    "enterprise_id, nickname, avatar"
+    "enterprise_id, nickname, avatar, phone, must_change"
 )
 
 
@@ -27,6 +37,15 @@ def get_user_by_username(username):
     rows = execute_query(
         "SELECT " + _USER_COLUMNS + " FROM t_user WHERE username = %s",
         (username,),
+    )
+    return rows[0] if rows else None
+
+
+def get_user_by_phone(phone):
+    """按绑定手机号查询（登录/找回密码入口不按租户过滤，手机号全局唯一）。"""
+    rows = execute_query(
+        "SELECT " + _USER_COLUMNS + " FROM t_user WHERE phone = %s",
+        (phone,),
     )
     return rows[0] if rows else None
 
@@ -112,7 +131,7 @@ def insert_user(data):
         extra_columns += ", enterprise_id"
         extra_placeholders += ", %s"
         extra_params.append(enterprise_id)
-    for column in ("nickname", "avatar"):
+    for column in ("nickname", "avatar", "phone", "must_change"):
         if column in data:
             extra_columns += ", " + column
             extra_placeholders += ", %s"

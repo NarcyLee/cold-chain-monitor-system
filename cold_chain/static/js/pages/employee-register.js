@@ -1,4 +1,4 @@
-/** 员工注册页：账号 + 密码 + 企业邀请码，邀请码校验通过后自动归属对应企业与角色。 */
+/** 员工注册页：企业名称 + 账号 + 密码 + 邀请码，企业名与邀请码所属企业一致且校验通过后归属对应企业与角色。 */
 (function (window) {
   "use strict";
 
@@ -18,12 +18,13 @@
     result_box.classList.add("d-none");
 
     var payload = {
+      enterprise_name: document.getElementById("staff-enterprise-name").value.trim(),
       username: document.getElementById("staff-username").value.trim(),
       password: document.getElementById("staff-password").value,
       invite_code: document.getElementById("invite-code").value.trim(),
     };
-    if (!payload.username || !payload.password || !payload.invite_code) {
-      show_error("账号、密码与邀请码均为必填");
+    if (!payload.enterprise_name || !payload.username || !payload.password || !payload.invite_code) {
+      show_error("企业名称、账号、密码与邀请码均为必填");
       return;
     }
     if (payload.password.length < 8) {

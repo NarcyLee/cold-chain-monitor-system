@@ -182,6 +182,11 @@
       return;
     }
     var user = window.session.get_user();
+    // FR-24：负责人首次登录未完成强制修改前，禁止进入任何业务页面
+    if (user.must_change === 1 && window.location.pathname !== "/force-change") {
+      window.location.href = "/force-change";
+      return;
+    }
     var label = document.getElementById("current-user");
     if (label) {
       label.textContent =

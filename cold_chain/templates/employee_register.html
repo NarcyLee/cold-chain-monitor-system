@@ -5,10 +5,15 @@
 <div class="ct-login-card">
   <div class="ct-login-head">
     <h4>ColdTrace</h4>
-    <p>员工注册 · 凭企业邀请码加入对应企业</p>
+    <p>员工注册 · 填写企业名称与邀请码加入对应企业</p>
   </div>
   <div class="ct-login-form">
     <form id="employee-register-form" novalidate>
+      <div class="mb-3">
+        <label class="form-label" for="staff-enterprise-name">企业名称</label>
+        <input class="form-control" id="staff-enterprise-name" name="enterprise_name" type="text"
+               maxlength="128" placeholder="须与邀请码所属企业一致" required>
+      </div>
       <div class="mb-3">
         <label class="form-label" for="staff-username">账号</label>
         <input class="form-control" id="staff-username" name="username" type="text"

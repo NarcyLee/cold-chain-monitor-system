@@ -4,19 +4,21 @@
 1. 企业名称唯一（9101）；注册成功自动创建该企业超级管理员账号并返回初始凭据；
 2. 邀请码仅企业超级管理员可生成，目标角色限 operator/inspector，默认 24 小时有效、
    最长 720 小时；邀请码一次性消耗，无效/过期/已使用分别返回 9103/9104/9105；
-3. 员工注册必须携带有效邀请码，自动归属邀请码所属企业并分配目标角色，
-   无邀请码不能注册普通员工账号；
+3. 员工注册必须携带有效邀请码与企业名称，企业名称须与邀请码所属企业一致
+   （不一致 9111），自动归属邀请码所属企业并分配目标角色，
+   无邀请码或企业名不匹配不能注册普通员工账号；
 4. 企业超级管理员仅能管理自己企业成员（成员查询/更新/重置密码按租户上下文过滤）。
 """
 
 import datetime
 import secrets
 
-from common.constants import ROLE_ENTERPRISE_ADMIN, STATUS_USER_ENABLED
+from common.constants import MUST_CHANGE_YES, ROLE_ENTERPRISE_ADMIN, STATUS_USER_ENABLED
 from common.exception import (
     AccountExistsError,
     EnterpriseMemberNotFoundError,
     EnterpriseNameExistsError,
+    EnterpriseNameMismatchError,
     EnterpriseNotBoundError,
     EnterpriseNotFoundError,
     InviteCodeExpiredError,
@@ -108,6 +110,8 @@ def register_enterprise(data):
             "status": STATUS_USER_ENABLED,
             "enterprise_id": enterprise_id,
             "nickname": dto.contact_person,
+            # FR-24：企业负责人首次登录须强制修改账号名称与新密码
+            "must_change": MUST_CHANGE_YES,
         }
     )
     write_log(admin_username, "register_enterprise", dto.enterprise_name, "")
@@ -164,9 +168,10 @@ def get_enterprise_info():
 
 
 def register_employee(data):
-    """员工注册：邀请码校验（无效 9103 / 已使用 9105 / 已过期 9104）→ 建账号。
+    """员工注册：企业名称与邀请码所属企业一致性校验（9111）+ 邀请码校验 → 建账号。
 
-    邀请码一次性消耗：先校验账号唯一，再原子消耗邀请码，最后创建账号归属企业。
+    邀请码一次性消耗：先校验企业名称与邀请码有效性、账号唯一，再原子消耗邀请码，
+    最后创建账号归属企业。企业名称须与邀请码所属企业一致，防止错填或冒用。
     """
     dto = EmployeeRegisterDTO.from_dict(data)
     invite = enterprise_model.get_invite_by_code(dto.invite_code)
@@ -180,6 +185,8 @@ def register_employee(data):
     enterprise = enterprise_model.get_enterprise_by_id(invite["enterprise_id"])
     if not enterprise or enterprise.get("status") != 1:
         raise EnterpriseNotFoundError()
+    if str(dto.enterprise_name).strip() != str(enterprise.get("name") or "").strip():
+        raise EnterpriseNameMismatchError()
     if user_model.get_user_by_username(dto.username):
         raise AccountExistsError()
 

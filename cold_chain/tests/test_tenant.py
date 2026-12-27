@@ -37,6 +37,7 @@ from common.exception import (
     BusinessError,
     EnterpriseMemberNotFoundError,
     EnterpriseNameExistsError,
+    EnterpriseNameMismatchError,
     EnterpriseNotBoundError,
     ForbiddenError,
     InvalidRoleError,
@@ -391,7 +392,12 @@ def test_employee_register_ok(monkeypatch):
     state = {"code": "ABCD2345", "invite": _invite()}
     _stub_employee_deps(monkeypatch, state)
     result = enterprise_service.register_employee(
-        {"username": "staff01", "password": "pass12345", "invite_code": "ABCD2345"}
+        {
+            "username": "staff01",
+            "password": "pass12345",
+            "invite_code": "ABCD2345",
+            "enterprise_name": "鲜达",
+        }
     )
     assert result["username"] == "staff01"
     assert "password_hash" not in result
@@ -408,7 +414,12 @@ def test_employee_register_invalid_code(monkeypatch):
     _stub_employee_deps(monkeypatch, state)
     with pytest.raises(InviteCodeInvalidError) as exc:
         enterprise_service.register_employee(
-            {"username": "staff01", "password": "pass12345", "invite_code": "WRONG"}
+            {
+                "username": "staff01",
+                "password": "pass12345",
+                "invite_code": "WRONG",
+                "enterprise_name": "鲜达",
+            }
         )
     assert exc.value.code == 9103
 
@@ -419,7 +430,12 @@ def test_employee_register_used_code(monkeypatch):
     _stub_employee_deps(monkeypatch, state)
     with pytest.raises(InviteCodeUsedError) as exc:
         enterprise_service.register_employee(
-            {"username": "staff01", "password": "pass12345", "invite_code": "ABCD2345"}
+            {
+                "username": "staff01",
+                "password": "pass12345",
+                "invite_code": "ABCD2345",
+                "enterprise_name": "鲜达",
+            }
         )
     assert exc.value.code == 9105
 
@@ -430,7 +446,12 @@ def test_employee_register_expired_code(monkeypatch):
     _stub_employee_deps(monkeypatch, state)
     with pytest.raises(InviteCodeExpiredError) as exc:
         enterprise_service.register_employee(
-            {"username": "staff01", "password": "pass12345", "invite_code": "ABCD2345"}
+            {
+                "username": "staff01",
+                "password": "pass12345",
+                "invite_code": "ABCD2345",
+                "enterprise_name": "鲜达",
+            }
         )
     assert exc.value.code == 9104
 
@@ -441,7 +462,12 @@ def test_employee_register_race_consumed(monkeypatch):
     _stub_employee_deps(monkeypatch, state)
     with pytest.raises(InviteCodeUsedError):
         enterprise_service.register_employee(
-            {"username": "staff01", "password": "pass12345", "invite_code": "ABCD2345"}
+            {
+                "username": "staff01",
+                "password": "pass12345",
+                "invite_code": "ABCD2345",
+                "enterprise_name": "鲜达",
+            }
         )
 
 
@@ -455,9 +481,58 @@ def test_employee_register_existing_username(monkeypatch):
     _stub_employee_deps(monkeypatch, state)
     with pytest.raises(AccountExistsError) as exc:
         enterprise_service.register_employee(
-            {"username": "staff01", "password": "pass12345", "invite_code": "ABCD2345"}
+            {
+                "username": "staff01",
+                "password": "pass12345",
+                "invite_code": "ABCD2345",
+                "enterprise_name": "鲜达",
+            }
         )
     assert exc.value.code == 2004
+
+
+def test_employee_register_enterprise_name_mismatch(monkeypatch):
+    """企业名称与邀请码所属企业不一致 → 9111，且不消耗邀请码。"""
+    state = {"code": "ABCD2345", "invite": _invite(), "consume_result": 0}
+    _stub_employee_deps(monkeypatch, state)
+    with pytest.raises(EnterpriseNameMismatchError) as exc:
+        enterprise_service.register_employee(
+            {
+                "username": "staff01",
+                "password": "pass12345",
+                "invite_code": "ABCD2345",
+                "enterprise_name": "别家公司",
+            }
+        )
+    assert exc.value.code == 9111
+    assert "inserted_user" not in state  # 未建账号
+
+
+def test_employee_register_dto_requires_enterprise_name():
+    """员工注册缺少企业名称 → 1001。"""
+    with pytest.raises(ValidationError):
+        EmployeeRegisterDTO.from_dict(
+            {"username": "staff01", "password": "pass12345", "invite_code": "ABCD2345"}
+        )
+
+
+def test_employee_register_enterprise_name_mismatch_route(client, monkeypatch):
+    """公开接口：企业名不匹配 → 400 / 9111。"""
+    monkeypatch.setattr(
+        "service.enterprise_service.register_employee",
+        lambda data: (_ for _ in ()).throw(EnterpriseNameMismatchError()),
+    )
+    resp = client.post(
+        "/api/enterprise/employee-register",
+        json={
+            "username": "staff01",
+            "password": "pass12345",
+            "invite_code": "ABCD2345",
+            "enterprise_name": "别家公司",
+        },
+    )
+    assert resp.status_code == 400
+    assert resp.get_json()["code"] == 9111
 
 
 # ===================================================================
@@ -922,6 +997,7 @@ def test_public_employee_register_route(client, monkeypatch):
             "username": "staff01",
             "password": "pass12345",
             "invite_code": "ABCD2345",
+            "enterprise_name": "鲜达",
         },
     )
     assert resp.get_json()["data"]["username"] == "staff01"

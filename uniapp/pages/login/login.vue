@@ -29,6 +29,8 @@
         <view class="register-link" @click="go_enterprise_register">企业注册</view>
         <text class="divider">|</text>
         <view class="register-link" @click="go_employee_register">员工邀请码注册</view>
+        <text class="divider">|</text>
+        <view class="register-link" @click="go_guest_preview">游客预览</view>
       </view>
     </view>
 
@@ -116,6 +118,9 @@ export default {
     go_employee_register() {
       this.save_server();
       uni.navigateTo({ url: "/pages/employee-register/employee-register" });
+    },
+    go_guest_preview() {
+      uni.navigateTo({ url: "/pages/guest-preview/guest-preview" });
     },
   },
 };

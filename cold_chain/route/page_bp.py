@@ -148,3 +148,15 @@ def invites():
 def profile():
     """P22 个人中心页（FR-23）：修改本人昵称、上传头像，未上传时展示默认头像。"""
     return render_template("profile.html")
+
+
+@page_bp.get("/forgot-password")
+def forgot_password():
+    """P23 忘记密码页（FR-24）：手机号收模拟验证码，校验通过后重置密码。"""
+    return render_template("forgot_password.html")
+
+
+@page_bp.get("/force-change")
+def force_change():
+    """P24 负责人首次登录强制修改页（FR-24）：必须修改账号名称与新密码方可进入系统。"""
+    return render_template("force_change.html")

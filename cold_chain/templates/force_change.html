@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}首次登录信息修改 - ColdTrace{% endblock %}
+{% block body_class %}ct-login-body{% endblock %}
+{% block body %}
+<div class="ct-login-card">
+  <div class="ct-login-head">
+    <h4>ColdTrace</h4>
+    <p>企业负责人首次登录 · 必须修改账号名称与密码后方可进入系统</p>
+  </div>
+  <div class="ct-login-form">
+    <div class="alert alert-warning py-2 small">
+      当前账号为系统自动生成的企业初始账号，为保障安全，请先设置您自己的账号名称与登录密码。
+    </div>
+    <form id="force-change-form" novalidate>
+      <div class="mb-3">
+        <label class="form-label" for="fc-current">当前账号</label>
+        <input class="form-control" id="fc-current" type="text" disabled>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="fc-username">新账号名称</label>
+        <input class="form-control" id="fc-username" name="username" type="text" maxlength="32"
+               placeholder="字母开头，3~32 位字母/数字/下划线" required>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="fc-password">新密码</label>
+        <input class="form-control" id="fc-password" name="new_password" type="password"
+               maxlength="64" autocomplete="new-password" placeholder="8~64 位字符" required>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="fc-confirm">确认新密码</label>
+        <input class="form-control" id="fc-confirm" type="password"
+               maxlength="64" autocomplete="new-password" placeholder="再次输入新密码" required>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="fc-nickname">显示昵称（可选）</label>
+        <input class="form-control" id="fc-nickname" name="nickname" type="text" maxlength="64"
+               placeholder="用于个人中心展示">
+      </div>
+      <div class="alert alert-danger py-2 d-none" id="fc-error" role="alert"></div>
+      <button class="btn btn-primary w-100" type="submit" id="fc-submit">保存并进入系统</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/pages/force-change.js') }}"></script>
+{% endblock %}

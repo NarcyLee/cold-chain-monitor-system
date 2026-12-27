@@ -7,6 +7,9 @@
 
 说明：仅新增打包入口脚本与资源收集，不改动 cold_chain 内业务代码；
 templates/static/db 作为只读资源打进 exe，config/上传/日志写入 exe 同目录。
+FR-24 新增的 dto/sms_auth_dto、model/sms_code_model、service/sms_service
+与 P23/P24 页面随 --paths / --add-data 整目录收集；以下显式 hidden-import
+为加固，避免 PyInstaller 静态分析漏收新增分层模块。
 """
 
 import os
@@ -57,6 +60,25 @@ def main():
         "pymysql",
         "--hidden-import",
         "cryptography",
+        "--hidden-import",
+        "webview",
+        "--hidden-import",
+        "webview.platforms.edgechromium",
+        "--hidden-import",
+        "clr_loader",
+        "--hidden-import",
+        "win32com.client",
+        # FR-24 分层模块显式收集加固
+        "--hidden-import",
+        "dto.sms_auth_dto",
+        "--hidden-import",
+        "model.sms_code_model",
+        "--hidden-import",
+        "service.sms_service",
+        "--collect-data",
+        "webview",
+        "--collect-binaries",
+        "webview",
         "--distpath",
         str(dist_tmp),
         "--workpath",

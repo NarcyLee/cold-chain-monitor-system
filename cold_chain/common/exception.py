@@ -67,6 +67,16 @@ HTTP_STATUS_MAP = {
     9108: 403,
     9109: 404,
     9110: 400,
+    9111: 400,
+    # FR-24 手机号验证码登录 + 企业负责人首次登录强制修改模块
+    9201: 400,
+    9202: 409,
+    9203: 429,
+    9204: 400,
+    9205: 400,
+    9206: 404,
+    9207: 403,
+    9208: 400,
 }
 
 
@@ -502,3 +512,66 @@ class InviteCreateError(BusinessError):
 
     def __init__(self, message="邀请码生成参数非法"):
         super().__init__(9110, message)
+
+
+class EnterpriseNameMismatchError(BusinessError):
+    """9111 企业名称与邀请码所属企业不一致（400）。"""
+
+    def __init__(self, message="企业名称与邀请码所属企业不一致"):
+        super().__init__(9111, message)
+
+
+class InvalidPhoneError(BusinessError):
+    """9201 手机号格式非法（400）。"""
+
+    def __init__(self, message="手机号格式非法，须为 11 位中国大陆手机号"):
+        super().__init__(9201, message)
+
+
+class PhoneAlreadyBoundError(BusinessError):
+    """9202 手机号已被其他账号绑定（409）。"""
+
+    def __init__(self, message="手机号已被其他账号绑定"):
+        super().__init__(9202, message)
+
+
+class SmsCodeTooFrequentError(BusinessError):
+    """9203 验证码发送过于频繁（429）。"""
+
+    def __init__(self, message="验证码发送过于频繁，请稍后再试"):
+        super().__init__(9203, message)
+
+
+class SmsCodeInvalidError(BusinessError):
+    """9204 验证码错误或已使用（400）。"""
+
+    def __init__(self, message="验证码错误或已使用"):
+        super().__init__(9204, message)
+
+
+class SmsCodeExpiredError(BusinessError):
+    """9205 验证码已过期（400）。"""
+
+    def __init__(self, message="验证码已过期，请重新获取"):
+        super().__init__(9205, message)
+
+
+class PhoneNotBoundError(BusinessError):
+    """9206 手机号未绑定任何账号（404）。"""
+
+    def __init__(self, message="该手机号未绑定账号"):
+        super().__init__(9206, message)
+
+
+class ForceChangeRequiredError(BusinessError):
+    """9207 企业负责人首次登录须先修改账号与密码（403）。"""
+
+    def __init__(self, message="首次登录须先修改账号名称与密码"):
+        super().__init__(9207, message)
+
+
+class ForceChangeNotAllowedError(BusinessError):
+    """9208 当前账号无需或不允许执行首次登录强制修改（400）。"""
+
+    def __init__(self, message="当前账号无需执行首次登录信息修改"):
+        super().__init__(9208, message)
