@@ -3,13 +3,13 @@
     <view class="hero">
       <view>
         <view class="hero-title">ColdTrace</view>
-        <view class="hero-sub">冷链溯源质检员端 · 游客预览</view>
+        <view class="hero-sub">冷链两段溯源监测 · 游客预览</view>
       </view>
       <view class="hero-badge">只读示例</view>
     </view>
 
     <view class="notice">
-      当前为游客预览模式：以下为内置示例数据，不调用后端接口、不写入数据库；登录后可体验质检员完整功能。
+      当前为游客预览模式：以下为内置示例数据，不调用后端接口、不写入数据库；登录后可体验与 Web 管理端一致的完整功能。
     </view>
 
     <view class="kpi-grid">
@@ -41,7 +41,7 @@
         </view>
         <view class="alarm-meta">{{ alarm.time }} · {{ alarm.type }} {{ alarm.value }}</view>
       </view>
-      <view class="tip">告警采用温湿度独立双阈值滞环判定，移动端只读查看。</view>
+      <view class="tip">告警采用温湿度独立双阈值滞环判定，操作员与管理员可确认处理。</view>
     </view>
 
     <view class="card">
@@ -59,7 +59,7 @@
     </view>
 
     <view class="card">
-      <view class="card-title">质检员端功能</view>
+      <view class="card-title">移动端功能</view>
       <view v-for="feature in features" :key="feature.name" class="feature">
         <text class="feature-name">{{ feature.name }}</text>
         <text class="feature-desc">{{ feature.desc }}</text>
@@ -72,7 +72,7 @@
         <view class="perm-name">{{ role.name }}</view>
         <view class="perm-desc">{{ role.desc }}</view>
       </view>
-      <view class="tip">本 App 仅面向质检员账号登录；管理员、操作员与企业超级管理员请使用 Web 管理端。</view>
+      <view class="tip">本 App 为 Web 管理端镜像客户端，全部已登录角色均可使用，权限由后端统一校验。</view>
     </view>
 
     <view class="actions">
@@ -136,18 +136,20 @@ export default {
         { title: "出库转运", desc: "绑定冷链车辆与运输路线，进入转运段监测" },
       ],
       features: [
-        { name: "批次查询", desc: "分页查看批次，跳转温湿度曲线与溯源" },
-        { name: "温湿度曲线", desc: "实时温湿度与历史折线图" },
-        { name: "告警查看", desc: "按状态与批次筛选，只读查看" },
-        { name: "质检提交", desc: "填写合格/不合格与备注，上传质检照片，离线补传" },
-        { name: "溯源查询", desc: "按批次编号查看全链路五类数据" },
-        { name: "批次阈值", desc: "只读查看生效阈值与逐字段来源" },
+        { name: "批次管理", desc: "批次查询、新建、入库、出库、调度、调节与签收" },
+        { name: "温湿度曲线", desc: "实时温湿度与历史记录查询，自动刷新" },
+        { name: "告警管理", desc: "按状态/类型/批次筛选，操作员与管理员可确认" },
+        { name: "质检提交", desc: "合格/不合格与备注校验，上传质检照片，离线补传" },
+        { name: "溯源查询", desc: "按批次编号查看全链路五类数据并可导出报告" },
+        { name: "维保工单", desc: "操作员提交维保申请，管理员审核办结或驳回" },
+        { name: "统计与台账", desc: "看板、统计报表、设备台账、运输路线与基础档案" },
+        { name: "企业协同", desc: "企业注册、邀请码成员管理、个人中心与站内通知" },
       ],
       roles: [
-        { name: "质检员", desc: "质检提交、照片上传、批次/温湿度/告警/溯源只读" },
-        { name: "仓库操作员", desc: "批次流转、告警确认、报表导出（请使用 Web 端）" },
-        { name: "企业超级管理员", desc: "企业成员与邀请码管理（请使用 Web 端）" },
-        { name: "系统管理员", desc: "账号、档案、设备、统计审计与系统配置（请使用 Web 端）" },
+        { name: "质检员", desc: "质检提交、照片上传，批次/温湿度/告警/溯源/设备台账只读" },
+        { name: "仓库操作员", desc: "批次流转、告警确认、维保申请、运输路线与报表导出" },
+        { name: "企业负责人 / 企业管理员", desc: "本企业成员与邀请码管理、本企业全部业务功能" },
+        { name: "系统管理员", desc: "账号、档案、设备、统计审计与系统配置等管理功能" },
       ],
     };
   },
@@ -176,8 +178,10 @@ export default {
 
 .hero {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: 12rpx;
   padding: 32rpx 28rpx;
   margin-bottom: 20rpx;
   border-radius: 16rpx;

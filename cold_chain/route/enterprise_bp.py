@@ -11,16 +11,20 @@ from common.constants import ROLE_ENTERPRISE_ADMIN
 from common.jwt_util import extract_token
 from common.paging import parse_paging
 from common.resp import page_result, success
+from common.tenant import set_current_role
 from service import auth_service, enterprise_service
 
 enterprise_bp = Blueprint("enterprise", __name__, url_prefix="/api")
 
 
 def _current_enterprise_admin():
-    """仅企业超级管理员可访问；越权由 auth_service 拦截并留日志。"""
+    """企业负责人/企业管理员可访问；越权由 auth_service 拦截并留日志。"""
     payload = auth_service.check_permission(
         extract_token(request.headers.get("Authorization")), [ROLE_ENTERPRISE_ADMIN]
     )
+    # 兼容权限校验被测试替身的场景：确保服务层可读取操作人角色
+    if payload.get("role"):
+        set_current_role(payload.get("role"))
     return payload["username"]
 
 

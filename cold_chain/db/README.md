@@ -8,11 +8,11 @@
 
 | 文件 | 作用 |
 | --- | --- |
-| `schema.sql` | 21 张表的建表脚本：先 `DROP TABLE IF EXISTS` 再 `CREATE TABLE`，字符集 `utf8mb4`、引擎 InnoDB，支持重复执行 |
+| `schema.sql` | 22 张表的建表脚本：先 `DROP TABLE IF EXISTS` 再 `CREATE TABLE`，字符集 `utf8mb4`、引擎 InnoDB，支持重复执行 |
 
 ## 3. 对外暴露的能力
 
-`schema.sql` 一次性创建以下 21 张表（按《数据库设计文档》表 2，完整清单以该文档与 `schema.sql` 为准）：
+`schema.sql` 一次性创建以下 22 张表（按《数据库设计文档》表 2，完整清单以该文档与 `schema.sql` 为准）：
 
 | 表名 | 中文名称 | 用途 |
 | --- | --- | --- |
@@ -56,9 +56,9 @@
 
 **加载时机**：新增/修改数据表、字段、索引、约束或初始化数据时加载本节与 `docs/数据库设计文档.md`。
 
-- **当前基线**：共 **18 张表**，与 `docs/数据库设计文档.md` 表 2 一致；新增表须同步该文档字段设计、索引设计、建表 SQL 与数据字典。
+- **当前基线**：共 **22 张表**，与 `docs/数据库设计文档.md` 表 2 一致；新增表须同步该文档字段设计、索引设计、建表 SQL 与数据字典。
 - **DDL 规范**：`DROP TABLE IF EXISTS` 前置、`CREATE TABLE` 统一 `utf8mb4`/InnoDB、字段带 `COMMENT`、时间字段默认 `CURRENT_TIMESTAMP`；脚本可重复执行。
 - **命名规范**：表 `t_` 前缀、字段与索引 `snake_case`、唯一索引 `uk_*`、普通索引 `idx_*`；逻辑外键不建物理外键约束。
-- **保护红线**：不得修改 `t_env_data` 核心结构以容纳业务扩展；不新增原始数据人工写入入口；新增表不得破坏既有 18 张表与 77 个接口。
+- **保护红线**：不得修改 `t_env_data` 核心结构以容纳业务扩展；不新增原始数据人工写入入口；新增表不得破坏既有 22 张表与 100 个接口。
 - **迁移口径**：因 alembic 基线 head 唯一（`test_alembic.py` 锁定），新增表通过 `schema.sql` 落地、不新增 revision；后续增量迁移须人工审核后执行。
 - **评审与安全**：按需加载 `review/doc-consistency-checklist.md`（字段同步矩阵）与 `review/security-review-checklist.md` S-06/S-11；提交前 `python check_all.py` 6/6。

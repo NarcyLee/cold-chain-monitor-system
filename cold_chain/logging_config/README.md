@@ -28,5 +28,5 @@
 
 - **路径相对化**：日志目录使用配置中的相对路径，不硬编码本机绝对路径（`docs/config.md` 第 9 章）。
 - **不记敏感信息**：日志不得输出密码、token、密钥等敏感字段（`review/security-review-checklist.md` S-10）。
-- **不新增接口/表**：本模块为纯工程化增强，不改动 77 个接口与 18 张表。
-- **评审与基线**：按需加载 `review/code-review.md` L1；提交前 `python check_all.py` 6/6（基线 834 项 pytest，`test_struct_logging.py` 11 项）。
+- **不新增接口/表**：本模块为纯工程化增强，不改动 100 个接口与 22 张表。
+- **评审与基线**：按需加载 `review/code-review.md` L1；提交前 `python check_all.py` 6/6（基线 1119 项 pytest，`test_struct_logging.py` 11 项）。

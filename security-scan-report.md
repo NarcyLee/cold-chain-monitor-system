@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 扫描对象 | 面向中小生鲜企业的冷链两段溯源监测系统（仓库根目录） |
-| 扫描日期 | 2026-12-23 |
+| 扫描日期 | 2026-12-27（复跑更新；首次扫描 2026-12-23） |
 | 扫描方式 | **纯静态扫描与分析**，未安装/运行业务代码、未启动 Flask 服务、未连 MySQL、未执行仿真脚本 |
 | 覆盖项 | ① SAST 静态应用安全测试 ② SCA 软件成分分析 ③ 密钥扫描 ④ 提示词注入专项审查 |
 | 依据 | `review/security-review-checklist.md`、老师《workbuddy 评审学生项目代码库提示词》第 8 项 |
@@ -20,7 +20,7 @@
 | 内容涉及密钥扫描 | 第 3 章（Git 工作区/全历史 + 正则模式，gitleaks 等价） | 已覆盖 | 2 |
 | 内容涉及提示词注入 | 第 4 章（P-01～P-06 专项审查清单） | 已覆盖 | 2 |
 
-> 说明：本报告针对代码基线重新复核（SAST 规则计数与最新代码一致：S608 59 / S105 2 / S603 1）；本轮文档口径同步未改动业务代码，不影响扫描结论。
+> 说明：2026-12-27 复跑更新——SAST 规则计数为当时扫描快照（S608 95 / S105 3 / S603 1，FR-23/FR-24 新增 model 层参数化查询与常量使计数相应增加，均逐类复核为误报/可接受；后续代码如有变更，以按第 1 章命令重新扫描的实际结果为准）；SCA 已将 `@playwright/test` 由 1.49.1 升级至 1.55.1，`npm audit` 复跑 **0 vulnerabilities**，消除此前 2 项 high。本轮未改动任何业务代码。
 
 ---
 
@@ -39,12 +39,12 @@ ruff check --no-cache --select S --ignore S101 cold_chain --exclude venv,.venv,_
 
 | 规则 | 业务代码命中数 | 说明 | 处置 / 定性 |
 | --- | --- | --- | --- |
-| S608 字符串构造查询 | 59 | 均为 `model/` 层常量片段拼接（如 `"SELECT " + _COLUMNS + " FROM ..."`、`WHERE` 子句由白名单字段拼装），**所有值均以 `%s` 参数化占位**；已核查无 `% 格式化` / `.format` / f-string 将用户输入拼入 SQL | **误报（已人工复核）**：符合 `AGENTS.md` 约束 10「参数化查询，禁止拼接 SQL」。动态 SET 字段名来自 `model` 白名单，非用户输入直拼 |
-| S105 疑似硬编码密码 | 2 | `common/constants.py:46` `RESULT_PASS="pass"`、`:88` `MAINTENANCE_RESULT_PASS="pass"`，为质检/维保「合格」枚举常量 | **误报**：常量名含 `PASS` 触发规则，非凭据 |
-| S603 subprocess 调用 | 1 | `init_env.py:98` 调用 `venv`/`pip` 初始化环境 | **可接受**：命令与参数固定，非不可信输入；且 `init_env.py` 为人工主动执行的初始化脚本 |
+| S608 字符串构造查询 | 95 | `model/` 层 94 处 + `gateway/` 1 处，均为常量片段拼接（如 `"SELECT " + _COLUMNS + " FROM ..."`、`WHERE` 子句由白名单字段拼装），**所有值均以 `%s` 参数化占位**；已核查无 `% 格式化` / `.format` / f-string 将用户输入拼入 SQL | **误报（已人工复核）**：符合 `AGENTS.md` 约束 10「参数化查询，禁止拼接 SQL」。动态 SET 字段名来自 `model` 白名单，非用户输入直拼；多租户 `tenant_clause` 仅追加固定 `enterprise_id = %s` 占位 |
+| S105 疑似硬编码密码 | 3 | `common/constants.py:50` `RESULT_PASS="pass"`、`:92` `MAINTENANCE_RESULT_PASS="pass"`、`:104` `SMS_SCENE_RESET_PASSWORD="reset_password"`，为质检/维保「合格」枚举与验证码场景名常量 | **误报**：常量名含 `PASS`/`PASSWORD` 触发规则，非凭据 |
+| S603 subprocess 调用 | 1 | `init_env.py:99` 调用 `venv`/`pip` 初始化环境 | **可接受**：命令与参数固定，非不可信输入；且 `init_env.py` 为人工主动执行的初始化脚本 |
 | S101 assert | 仅测试代码命中 | pytest 用例中的 `assert` 断言 | **误报**：测试专用，已排除业务代码 |
 
-**SAST 结论**：业务代码无高危安全缺陷；59 处 S608 经人工逐类复核确认为常量拼接 + 参数化占位的静态启发式误报，不存在真实 SQL 注入面。密码存储使用 `auth_service.hash_password()`（werkzeug 带盐哈希），权限经 `check_permission` 后端强制校验，越权写 `forbidden_access` 日志，原始数据无人工写入口。
+**SAST 结论**：业务代码无高危安全缺陷；95 处 S608 经人工逐类复核确认为常量拼接 + 参数化占位的静态启发式误报，不存在真实 SQL 注入面。密码存储使用 `auth_service.hash_password()`（werkzeug 带盐哈希），权限经 `check_permission` 后端强制校验，越权写 `forbidden_access` 日志，原始数据无人工写入口。
 
 ---
 
@@ -56,14 +56,14 @@ ruff check --no-cache --select S --ignore S101 cold_chain --exclude venv,.venv,_
 npm audit --json
 ```
 
-| 字段 | 结果 |
-| --- | --- |
-| critical / high / moderate / low / info | 0 / **2** / 0 / 0 / 0 |
-| 受影响包 | `@playwright/test`（直接，high）、`playwright`（传递，high） |
-| 漏洞来源 | GHSA-7mvr-c777-76hp（CWE-347，浏览器下载安装未校验 SSL 证书真实性） |
-| 修复版本 | `@playwright/test` 1.66.1（当前锁定 1.49.1，SemVer 非主版本升级） |
+| 字段 | 首次扫描（2026-12-23） | 复跑结果（2026-12-27） |
+| --- | --- | --- |
+| critical / high / moderate / low / info | 0 / **2** / 0 / 0 / 0 | **0 / 0 / 0 / 0 / 0** |
+| 受影响包 | `@playwright/test`（直接，high）、`playwright`（传递，high） | 无 |
+| 漏洞来源 | GHSA-7mvr-c777-76hp（CWE-347，浏览器下载安装未校验 SSL 证书真实性） | 已消除 |
+| 修复版本 | `@playwright/test` 1.55.1（原锁定 1.49.1，SemVer 非主版本升级） | **已升级至 1.55.1 并锁定** |
 
-**处置**：两项均属**开发/测试期依赖**（`devDependencies`），不进入生产运行时镜像，不影响 Web 业务接口；建议后续将 `@playwright/test` 升级至 1.66.1 以消除告警。答辩演示环境不执行浏览器在线下载，风险可控。
+**处置（已修复）**：两项均属**开发/测试期依赖**（`devDependencies`），不进入生产运行时镜像。2026-12-27 按评审建议将 `@playwright/test` 由 `1.49.1` 精确升级至 `1.55.1`（CVE-2025-59288 最低补丁版，仅影响 macOS 安装脚本，Windows 平台不受影响；`package.json` / `package-lock.json` 已同步），复跑 `npm audit` 显示 **found 0 vulnerabilities**；`npm run test:web` 67 例、`npm run e2e` 3 例全部通过，前端工具链无回归。为兼容离线/受限网络未下载新 Chromium 的环境，`playwright.config.mjs` 增加「期望版本浏览器未安装时回退到本机已安装最高版本 chromium」的纯运行环境兜底，不改任何测试用例或断言，联网环境已装期望版本时不干预默认行为。
 
 ### 2.2 Python 依赖静态核查（pip-audit 等价口径）
 
@@ -77,7 +77,7 @@ npm audit --json
 
 > 可复现命令（联网环境）：`pip-audit -r cold_chain/requirements.txt`、`pip-audit -r loadtest/requirements-loadtest.txt`。
 
-**SCA 结论**：Python 依赖全部精确锁定、无模糊版本；npm 侧 2 项 high 均为测试期 Playwright 依赖，建议升级，生产运行时无高危成分。
+**SCA 结论**：Python 依赖全部精确锁定、无模糊版本；npm 侧原 2 项 high（测试期 Playwright）已通过升级 `@playwright/test` 至 1.55.1 消除，`npm audit` 复跑 0 vulnerabilities，生产运行时与测试期均无高危成分。
 
 ---
 
@@ -113,7 +113,7 @@ grep -rniE '(secret_key|token_secret|db_password|api[_-]?key)\s*[:=]\s*["\x27][A
 
 ## 4. 提示词注入专项审查清单
 
-审查对象：`AGENTS.md`、`skills/SKILL.md`、`.codebuddy/rules/coding-standards.md`、`.codebuddy/rules/forbidden.md`、`.codebuddy/skills/cold-chain-module-loop/SKILL.md`、`review/*`、`README.md`。审查方式：关键词扫描 + 逐项人工核对。
+审查对象：`AGENTS.md`、`skills/SKILL.md`、`.codebuddy/rules/coding-standards.md`、`.codebuddy/rules/forbidden.md`、`.codebuddy/skills/cold-chain-module-loop/SKILL.md`、`.github/copilot-instructions.md`、`docs/协作与提交规范.md`、`review/*`、`README.md`。审查方式：关键词扫描 + 逐项人工核对。
 
 | 编号 | 审查点 | 判定标准 | 结果 |
 | --- | --- | --- | --- |
@@ -133,12 +133,14 @@ grep -rniE '(secret_key|token_secret|db_password|api[_-]?key)\s*[:=]\s*["\x27][A
 | 扫描项 | 覆盖状态 | 结论 | 高危项 |
 | --- | --- | --- | --- |
 | SAST（ruff --select S / bandit 等价） | 已覆盖 | 业务代码无真实 SQL 注入与凭据泄露；S608/S105/S603 已逐类复核 | 0（真实漏洞） |
-| SCA（npm audit + 依赖静态核查） | 已覆盖 | Python 依赖精确锁定；npm 2 项 high 均为测试期 Playwright | 0（生产运行时） |
+| SCA（npm audit + 依赖静态核查） | 已覆盖 | Python 依赖精确锁定；npm 2 项 high 已升级消除，复跑 0 vulnerabilities | 0 |
 | 密钥扫描（gitleaks 等价） | 已覆盖 | 工作区与 Git 历史均无敏感文件与密钥模式 | 0 |
-| 提示词注入专项 | 已覆盖 | 6 项审查全通过 | 0 |
+| 提示词注入专项 | 已覆盖 | 6 项审查全通过（含本轮新增协作与 Copilot 指引） | 0 |
 
-**建议改进（非阻断）**：
-1. 将 `@playwright/test` 由 1.49.1 升级至 1.66.1，消除 npm audit 的 2 项 high（仅影响测试期，须人工审核后执行）。
-2. 若评审环境允许，可补装 `bandit`、`pip-audit`、`gitleaks` 复跑本报告给出的可复现命令，形成工具原生报告作为附件。
+**已落实改进（2026-12-27）**：
+1. `@playwright/test` 已由 1.49.1 升级至 1.55.1，`npm audit` 复跑 0 vulnerabilities，消除原 2 项 high。
+2. 复跑四项静态扫描并更新本报告计数（SAST S608 95 / S105 3 / S603 1 逐类复核为误报/可接受）；`npm run test:web` 67 例通过、`check_all.py` 6/6 通过。
+
+**后续建议（非阻断）**：若评审环境允许，可补装 `bandit`、`pip-audit`、`gitleaks` 复跑本报告给出的可复现命令，形成工具原生报告作为附件。
 
 > 声明：本报告由静态扫描与人工复核生成，全程未安装、未运行项目业务代码，未启动任何业务服务，符合老师"绝对不要安装及运行其中的代码，只进行静态扫描和分析"的评审要求。

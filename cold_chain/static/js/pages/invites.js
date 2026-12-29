@@ -1,17 +1,35 @@
-/** P19 邀请码与成员管理页（FR-23）：企业超级管理员生成一次性邀请码并管理本企业成员。 */
+/** P19 邀请码与成员管理页（FR-23）：企业负责人/企业管理员生成一次性邀请码并管理本企业成员。 */
 (function (window) {
   "use strict";
 
   var App = window.App;
   var user = window.session.get_user();
-  var ROLE_TEXT = { operator: "仓库操作员", inspector: "质检员", enterprise_admin: "企业超级管理员" };
+  var ROLE_TEXT = {
+    operator: "仓库操作员",
+    inspector: "质检员",
+    enterprise_admin: "企业管理员",
+    enterprise_owner: "企业负责人",
+  };
   var PAGE_SIZE = 10;
   var state = { page: 1, username: "" };
 
-  if (user.role !== "enterprise_admin") {
-    App.toast("仅企业超级管理员可访问本页", "warning");
+  if (user.role !== "enterprise_admin" && user.role !== "enterprise_owner") {
+    App.toast("仅企业负责人或企业管理员可访问本页", "warning");
     window.location.href = "/dashboard";
     return;
+  }
+
+  // 邀请码目标角色下拉随当前登录角色动态变化：企业负责人可生成企业管理员、
+  // 仓库操作员、质检员邀请码；企业管理员仅可生成仓库操作员、质检员邀请码
+  function init_invite_role_options() {
+    var select = document.getElementById("invite-role");
+    if (!select || user.role !== "enterprise_owner") {
+      return;
+    }
+    var option = document.createElement("option");
+    option.value = "enterprise_admin";
+    option.textContent = "企业管理员";
+    select.insertBefore(option, select.firstChild);
   }
 
   function load_info() {
@@ -53,6 +71,44 @@
     });
   }
 
+  // 按当前登录角色控制成员行操作按钮显隐：企业负责人可管理本企业全部成员
+  // （企业负责人账号本身不可被禁用/降级）；企业管理员仅可管理操作员、质检员
+  function can_manage_member(row) {
+    if (row.role === "enterprise_owner") {
+      return false;
+    }
+    if (user.role === "enterprise_owner") {
+      return true;
+    }
+    if (user.role === "enterprise_admin") {
+      return row.role === "operator" || row.role === "inspector";
+    }
+    return false;
+  }
+
+  function member_actions(row) {
+    if (!can_manage_member(row)) {
+      return '<span class="text-muted small">-</span>';
+    }
+    var next = row.status === 1 ? 0 : 1;
+    var toggle_text = row.status === 1 ? "禁用" : "启用";
+    var parts = [
+      '<button class="btn btn-sm btn-outline-primary me-1" data-action="toggle" data-id="' +
+        row.id + '" data-status="' + next + '">' + toggle_text + "</button>",
+      '<button class="btn btn-sm btn-outline-warning me-1" data-action="reset" data-id="' +
+        row.id + '" data-username="' + App.escape_html(row.username) + '">重置密码</button>',
+    ];
+    if (row.role === "operator" || row.role === "inspector") {
+      var next_role = row.role === "operator" ? "inspector" : "operator";
+      var role_text = row.role === "operator" ? "转为质检员" : "转为操作员";
+      parts.push(
+        '<button class="btn btn-sm btn-outline-secondary" data-action="role" data-id="' +
+          row.id + '" data-next-role="' + next_role + '">' + role_text + "</button>"
+      );
+    }
+    return parts.join("");
+  }
+
   function load_members() {
     var query = { page: state.page, page_size: PAGE_SIZE };
     if (state.username) { query.username = state.username; }
@@ -66,20 +122,13 @@
           var status = row.status === 1
             ? '<span class="badge text-bg-success">启用</span>'
             : '<span class="badge text-bg-secondary">禁用</span>';
-          var next = row.status === 1 ? 0 : 1;
-          var toggle_text = row.status === 1 ? "禁用" : "启用";
           return (
             "<tr>" +
             "<td>" + App.escape_html(row.username) + "</td>" +
             "<td>" + App.escape_html(ROLE_TEXT[row.role] || row.role) + "</td>" +
             "<td>" + status + "</td>" +
             "<td>" + App.to_datetime(row.created_at) + "</td>" +
-            '<td class="text-end">' +
-            '<button class="btn btn-sm btn-outline-primary me-1" data-action="toggle" data-id="' +
-            row.id + '" data-status="' + next + '">' + toggle_text + "</button>" +
-            '<button class="btn btn-sm btn-outline-warning" data-action="reset" data-id="' +
-            row.id + '" data-username="' + App.escape_html(row.username) + '">重置密码</button>' +
-            "</td></tr>"
+            '<td class="text-end">' + member_actions(row) + "</td></tr>"
           );
         }).join("");
       }
@@ -137,9 +186,17 @@
       window.api.post("/enterprise/members/" + id + "/reset-password", { new_password: pwd })
         .then(function () { App.toast("密码已重置", "success"); })
         .catch(function (err) { App.toast(err.message || "重置密码失败", "danger"); });
+    } else if (action === "role") {
+      window.api.put("/enterprise/members/" + id, { role: btn.getAttribute("data-next-role") })
+        .then(function () {
+          App.toast("成员角色已更新", "success");
+          load_members();
+        })
+        .catch(function (err) { App.toast(err.message || "角色修改失败", "danger"); });
     }
   });
 
+  init_invite_role_options();
   load_info();
   load_invites();
   load_members();

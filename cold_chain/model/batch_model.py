@@ -214,6 +214,54 @@ def transfer_with_status(batch_id, status, transfer_data):
     )
 
 
+def dispatch_with_route(batch_id, status, transfer_data):
+    """出库调度事务：更新批次状态 + 写入关联车辆与运输路线的流转记录。
+
+    与 transfer_with_status 并列保留（后者语义与既有测试完全不变），仅本流水线
+    调度使用；route_id 为可空外键，未走调度流程的旧出库记录保持 NULL。
+    """
+    clause, extra = tenant_clause()
+    col_sql, ph_sql, insert_extra = tenant_insert()
+    return transaction(
+        [
+            (
+                "UPDATE t_batch SET status = %s WHERE id = %s" + clause,
+                tuple([status, batch_id] + extra),
+            ),
+            (
+                "INSERT INTO t_transfer_record "
+                "(batch_no, operation_type, location, vehicle_id, operator, route_id"
+                + col_sql
+                + ") VALUES (%s, %s, %s, %s, %s, %s"
+                + ph_sql
+                + ")",
+                (
+                    transfer_data["batch_no"],
+                    transfer_data["operation_type"],
+                    transfer_data.get("location"),
+                    transfer_data.get("vehicle_id"),
+                    transfer_data["operator"],
+                    transfer_data.get("route_id"),
+                )
+                + tuple(insert_extra),
+            ),
+        ]
+    )
+
+
+def get_latest_outbound_transfer(batch_no):
+    """查询批次最新一条出库流转记录（含车辆与路线），用于签收定位在运绑定。"""
+    clause, extra = tenant_clause()
+    rows = execute_query(
+        "SELECT * FROM t_transfer_record "
+        "WHERE batch_no = %s AND operation_type = %s"
+        + clause
+        + " ORDER BY id DESC LIMIT 1",
+        tuple([batch_no, TransferType.OUTBOUND.value] + extra),
+    )
+    return rows[0] if rows else None
+
+
 # -------------------- 生命周期看板只读查询 --------------------
 
 

@@ -4,7 +4,12 @@
 
   var App = window.App;
   var user = window.session.get_user();
-  var can_confirm = user.role === "operator" || user.role === "admin";
+  // 告警确认与备注：操作员、系统管理员、企业管理员、企业负责人可见；质检员仅查看
+  var can_confirm =
+    user.role === "operator" ||
+    user.role === "admin" ||
+    user.role === "enterprise_admin" ||
+    user.role === "enterprise_owner";
   var PAGE_SIZE = 10;
   var state = { page: 1, status: "", alarm_type: "", batch_no: "" };
 
@@ -88,8 +93,15 @@
       if (!ok) {
         return;
       }
+      // 追加告警处理备注（可选，最多 200 字）；取消输入则放弃本次确认
+      var remark = window.prompt("告警处理备注（可选，最多 200 字）", "");
+      if (remark === null) {
+        return;
+      }
       window.api
-        .post("/alarms/" + confirm_btn.getAttribute("data-confirm") + "/confirm", {})
+        .post("/alarms/" + confirm_btn.getAttribute("data-confirm") + "/confirm", {
+          remark: remark.trim().slice(0, 200),
+        })
         .then(function () {
           App.toast("告警已确认", "success");
           load_list();

@@ -1,6 +1,6 @@
 """设备维保工单数据访问（FR-22）：工单 CRUD、分页筛选与设备联动回写。
 
-分层职责：本模块只做参数化 SQL 与行→字典映射，不含业务规则（工单状态合法性、
+分层职责：本模块只做参数化 SQL 与行→字典映射，不含业务规则（审核状态流转、
 下次校准时间先后、设备联动判定等由 service 层负责）。维保工单独立存于
 t_maintenance_order，与 t_equipment.maintenance_record 摘要字段明确区分，互不覆盖。
 """
@@ -8,26 +8,32 @@ t_maintenance_order，与 t_equipment.maintenance_record 摘要字段明确区�
 from common.tenant import get_current_enterprise_id, tenant_clause, tenant_insert
 from model.db import execute_query, execute_update
 
-# 列表展示字段：含完整维保明细，供工单列表与弹窗编辑使用
+# 列表展示字段：含申请信息、审核信息与办结维保明细
 _LIST_COLUMNS = (
-    "id, equipment_id, maintenance_at, maintainer, content, result, "
-    "next_calibration_at, status, created_by, created_at"
+    "id, equipment_id, issue, applicant, review_status, reviewer, review_comment, "
+    "reviewed_at, maintenance_at, maintainer, content, result, next_calibration_at, "
+    "created_at"
 )
 
-# 允许更新的字段白名单（status 由 service 层控制流转，不在此直接放开）
+# 允许更新的字段白名单（审核状态流转由 service 层控制）
 _UPDATABLE = (
     "equipment_id",
+    "issue",
+    "applicant",
+    "review_status",
+    "reviewer",
+    "review_comment",
+    "reviewed_at",
     "maintenance_at",
     "maintainer",
     "content",
     "result",
     "next_calibration_at",
-    "status",
 )
 
 
 def _build_where(filters):
-    """按设备主键、状态、维保结果、维保人构造参数化 WHERE，返回 (sql, params)。"""
+    """按设备主键、审核状态、维保结果、维保人、申请人构造参数化 WHERE。"""
     clauses = []
     params = []
     if not filters:
@@ -38,15 +44,18 @@ def _build_where(filters):
     if filters.get("equipment_id") not in (None, ""):
         clauses.append("equipment_id = %s")
         params.append(filters["equipment_id"])
-    if filters.get("status"):
-        clauses.append("status = %s")
-        params.append(filters["status"])
+    if filters.get("review_status"):
+        clauses.append("review_status = %s")
+        params.append(filters["review_status"])
     if filters.get("result"):
         clauses.append("result = %s")
         params.append(filters["result"])
     if filters.get("maintainer"):
         clauses.append("maintainer LIKE %s")
         params.append("%" + str(filters["maintainer"]) + "%")
+    if filters.get("applicant"):
+        clauses.append("applicant LIKE %s")
+        params.append("%" + str(filters["applicant"]) + "%")
     enterprise_id = get_current_enterprise_id()
     if enterprise_id is not None:
         clauses.append("enterprise_id = %s")
@@ -101,25 +110,20 @@ def list_by_equipment(equipment_id):
 
 
 def insert_order(data):
-    """新增维保工单，返回受影响行数。"""
+    """新增维保申请工单（待审核），返回受影响行数。"""
     col_sql, ph_sql, extra = tenant_insert()
     return execute_update(
         "INSERT INTO t_maintenance_order "
-        "(equipment_id, maintenance_at, maintainer, content, result, "
-        "next_calibration_at, status, created_by"
+        "(equipment_id, issue, applicant, review_status"
         + col_sql
-        + ") VALUES (%s, %s, %s, %s, %s, %s, %s, %s"
+        + ") VALUES (%s, %s, %s, %s"
         + ph_sql
         + ")",
         (
             data["equipment_id"],
-            data["maintenance_at"],
-            data["maintainer"],
-            data["content"],
-            data["result"],
-            data["next_calibration_at"],
-            data["status"],
-            data.get("created_by"),
+            data["issue"],
+            data["applicant"],
+            data["review_status"],
         )
         + tuple(extra),
     )

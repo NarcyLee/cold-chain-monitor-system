@@ -5,7 +5,7 @@
 (function (window) {
   "use strict";
 
-  var ROLE_TEXT = { admin: "系统管理员", operator: "仓库操作员", inspector: "质检员", enterprise_admin: "企业超级管理员" };
+  var ROLE_TEXT = { admin: "系统管理员", operator: "仓库操作员", inspector: "质检员", enterprise_admin: "企业管理员", enterprise_owner: "企业负责人" };
   var BATCH_STATUS = {
     new: ["新建", "secondary"],
     in_storage: ["在库", "primary"],
@@ -22,6 +22,10 @@
   var QUALITY_RESULT = {
     pass: ["合格", "success"],
     fail: ["不合格", "danger"],
+  };
+  var VEHICLE_STATUS = {
+    idle: ["空闲", "success"],
+    transporting: ["运输中", "warning"],
   };
 
   function escape_html(value) {
@@ -106,6 +110,7 @@
       alarm: ALARM_STATUS,
       alarm_type: ALARM_TYPE,
       quality: QUALITY_RESULT,
+      vehicle: VEHICLE_STATUS,
     };
     var map = maps[kind] || {};
     var item = map[value] || [value || "-", "secondary"];
@@ -197,8 +202,14 @@
       document.querySelectorAll("[data-roles]"),
       function (el) {
         var roles = (el.getAttribute("data-roles") || "all").split(",");
-        // 企业超级管理员在本企业内拥有管理员级权限，admin 标记的菜单对其同样可见
-        var user_roles = user.role === "enterprise_admin" ? [user.role, "admin"] : [user.role];
+        // 企业管理员在本企业内拥有管理员级权限；企业负责人拥有本企业全部权限，
+        // 标记为 admin / enterprise_admin / operator / inspector 的入口对其同样可见
+        var user_roles = [user.role];
+        if (user.role === "enterprise_admin") {
+          user_roles = [user.role, "admin"];
+        } else if (user.role === "enterprise_owner") {
+          user_roles = [user.role, "enterprise_admin", "admin", "operator", "inspector"];
+        }
         var visible = roles.indexOf("all") !== -1;
         for (var i = 0; i < user_roles.length; i += 1) {
           if (roles.indexOf(user_roles[i]) !== -1) { visible = true; }

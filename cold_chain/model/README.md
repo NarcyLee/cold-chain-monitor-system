@@ -2,7 +2,7 @@
 
 ## 1. 模块职责
 
-`model/` 是数据访问层（DAO），统一封装对 18 张数据表的 SQL 操作、连接管理与事务。上层（service）不得直接编写 SQL，必须经本层调用（对应《概要设计说明书》3.3 调用约定、BR-05 原始数据保护）。
+`model/` 是数据访问层（DAO），统一封装对 21 张数据表的 SQL 操作、连接管理与事务。上层（service）不得直接编写 SQL，必须经本层调用（对应《概要设计说明书》3.3 调用约定、BR-05 原始数据保护）。
 
 ## 2. 目录内文件清单及作用
 
@@ -50,5 +50,5 @@
 - **参数化红线**：所有值以 `%s` 占位；动态 SET/WHERE 字段名来自白名单，不得拼接用户输入；禁止 f-string/`%` 格式化拼 SQL（AGENTS.md 约束 10）。
 - **返回约定**：查询无记录返回 `None` 或空列表；写操作返回受影响行数，原子更新按行数让 service 判定。
 - **新增方法规范**：以 `*_model.py` 命名；函数 `snake_case`；中文注释说明入参、返回与参数化依据；不跨层调用 service/route。
-- **当前基线**：18 张表均有对应数据访问模块；`execute_query`/`execute_update`/`transaction` 为统一入口，共支撑 77 个接口。
+- **当前基线**：22 张表均有对应数据访问模块；`execute_query`/`execute_update`/`transaction` 为统一入口，共支撑 100 个接口。
 - **评审与安全**：按需加载 `review/security-review-checklist.md` S-01；新增 SQL 需通过 `ruff --select S`（S608 复核常量拼接+参数化占位）；提交前 `python check_all.py` 6/6。

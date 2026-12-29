@@ -22,7 +22,7 @@
 ## 3. 对外暴露的能力
 
 - 运行方式：仓库根目录 `python -m pytest -q`（使用 `cold_chain/venv` 解释器）；一键汇总 `python check_all.py`。
-- 当前基线：**834 项 pytest 全部通过**，覆盖率 89.11%（`coverage_report.py`）。
+- 当前基线：**1119 项 pytest 全部通过**，覆盖率 89.11%（`coverage_report.py`）。
 
 ## 4. 关键约束与核心规则
 
@@ -37,4 +37,4 @@
 - **分层对应**：新增模块须配套 DTO/service/route 分层测试；新增错误码须补异常映射与权限分支测试。
 - **命名规范**：文件 `test_<主题>.py`、函数 `test_<行为>`；中文文档字符串说明覆盖点。
 - **同步口径**：新增测试文件/用例数须同步 `README.md`、`AGENTS.md`、`docs/test.md` 与 `review/README.md` 基线锚点。
-- **评审与基线**：按需加载 `review/code-review.md` L1/L3；提交前 `python check_all.py` 6/6（当前 834 项 pytest、89.11% 覆盖率）。
+- **评审与基线**：按需加载 `review/code-review.md` L1/L3；提交前 `python check_all.py` 6/6（当前 1119 项 pytest、89.11% 覆盖率）。

@@ -13,7 +13,7 @@
     "e2e:ui": "node node_modules/@playwright/test/cli.js test --ui"
   },
   "devDependencies": {
-    "@playwright/test": "1.49.1",
+    "@playwright/test": "1.55.1",
     "eslint": "8.57.0",
     "eslint-plugin-vue": "^9.32.0",
     "htmlhint": "1.1.4",

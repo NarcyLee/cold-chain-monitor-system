@@ -2,7 +2,7 @@
 
 ## 1. 模块职责
 
-`templates/` 存放 Web 管理端 Jinja2 页面模板，共 **20 个文件**（`base.html` 骨架、`layout.html` 顶栏/侧栏/内容区、18 个页面 P01～P18）。模板只返回页面骨架，页面数据一律通过 `/api` 接口获取；权限在**后端接口强制校验**，前端仅按角色隐藏入口作为辅助（`docs/页面规划说明书.md`）。
+`templates/` 存放 Web 管理端 Jinja2 页面模板，共 **26 个文件**（`base.html` 骨架、`layout.html` 顶栏/侧栏/内容区、24 页面 P01～P24）。模板只返回页面骨架，页面数据一律通过 `/api` 接口获取；权限在**后端接口强制校验**，前端仅按角色隐藏入口作为辅助（`docs/页面规划说明书.md`）。
 
 ## 2. 目录内文件清单及作用
 
@@ -35,4 +35,4 @@
 - **命名规范**：模板文件与 `static/js/pages/<name>.js` 同名；页面 id 前缀区分模块（如 `e-`、`m-`）。
 - **新增页面流程**：建模板 → `page_bp.py` 加路由 → `layout.html` 加导航（`data-roles`）→ 对应页面 JS → 同步页面规划说明书与 `docs/api.md` 接口清单。
 - **禁止事项**：不得在模板中写业务规则判定；不得引入后端未开放接口；不得改动表格增强的纯前端约束（不调用后端接口）。
-- **评审与基线**：按需加载 `review/code-review.md` L2；`npm run lint:html`（htmlhint）与 `python check_all.py` 6/6 通过（基线 77 接口、18 页面、834 项 pytest）。
+- **评审与基线**：按需加载 `review/code-review.md` L2；`npm run lint:html`（htmlhint）与 `python check_all.py` 6/6 通过（基线 100 接口、24 页面、1119 项 pytest）。

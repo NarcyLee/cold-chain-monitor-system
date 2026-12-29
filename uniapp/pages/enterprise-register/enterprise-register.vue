@@ -6,13 +6,6 @@
         注册企业后将自动生成该企业的超级管理员账号，初始密码仅在注册成功时展示一次。
       </view>
 
-      <view class="field-label">服务器地址</view>
-      <input
-        v-model="server_url"
-        class="field"
-        placeholder="如 http://192.168.1.100:5000"
-      />
-
       <view class="field-label">企业名称</view>
       <input
         v-model="form.enterprise_name"
@@ -37,6 +30,23 @@
         placeholder="请输入联系电话（可含 + - 空格）"
       />
 
+      <view class="field-label">负责人账号（自定义，可选）</view>
+      <input
+        v-model="form.admin_username"
+        class="field"
+        maxlength="32"
+        placeholder="字母开头，3~32 位；不填由系统生成"
+      />
+
+      <view class="field-label">负责人初始密码（可选）</view>
+      <input
+        v-model="form.admin_password"
+        class="field"
+        maxlength="64"
+        password
+        placeholder="8~64 位；不填由系统生成"
+      />
+
       <view v-if="error" class="error">{{ error }}</view>
       <button class="btn-primary" :disabled="loading" @click="submit">
         {{ loading ? "注册中..." : "注册企业" }}
@@ -51,34 +61,36 @@
         <text>{{ result.enterprise.name }}</text>
       </view>
       <view class="row">
-        <text class="row-label">管理员账号</text>
+        <text class="row-label">负责人账号</text>
         <text class="strong">{{ result.admin.username }}</text>
       </view>
       <view class="row">
         <text class="row-label">初始密码</text>
         <text class="strong">{{ result.admin.password }}</text>
       </view>
-      <view class="tip">请立即记录账号与密码；企业管理员请使用 Web 管理端登录。</view>
+      <view class="tip">请立即记录账号与密码；首次登录须修改账号名称与密码，本端与 Web 管理端均可登录。</view>
       <button class="btn-primary" @click="back_login">去登录</button>
     </view>
   </view>
 </template>
 
 <script>
-import { api, get_base_url, set_base_url } from "@/utils/request.js";
+import { api } from "@/utils/request.js";
 
 export default {
   data() {
     return {
-      server_url: "",
-      form: { enterprise_name: "", contact_person: "", contact_phone: "" },
+      form: {
+        enterprise_name: "",
+        contact_person: "",
+        contact_phone: "",
+        admin_username: "",
+        admin_password: "",
+      },
       error: "",
       loading: false,
       result: null,
     };
-  },
-  onLoad() {
-    this.server_url = get_base_url();
   },
   methods: {
     async submit() {
@@ -87,6 +99,8 @@ export default {
       const name = String(this.form.enterprise_name || "").trim();
       const person = String(this.form.contact_person || "").trim();
       const phone = String(this.form.contact_phone || "").trim();
+      const admin_username = String(this.form.admin_username || "").trim();
+      const admin_password = String(this.form.admin_password || "");
       if (!name || !person || !phone) {
         this.error = "企业名称、联系人、联系电话均为必填";
         return;
@@ -99,21 +113,23 @@ export default {
         this.error = "请输入正确的联系电话";
         return;
       }
-      const base = set_base_url(this.server_url);
-      this.server_url = base;
-      if (!base || !/^https?:\/\/[^\s/]+/i.test(base)) {
-        this.error = "请填写正确的服务器地址，如 http://192.168.1.100:5000";
-        return;
-      }
       this.loading = true;
       try {
         const data = await api.post("/enterprise/register", {
           enterprise_name: name,
           contact_person: person,
           contact_phone: phone,
+          admin_username,
+          admin_password,
         });
         this.result = data;
-        this.form = { enterprise_name: "", contact_person: "", contact_phone: "" };
+        this.form = {
+          enterprise_name: "",
+          contact_person: "",
+          contact_phone: "",
+          admin_username: "",
+          admin_password: "",
+        };
         uni.showToast({ title: "企业注册成功", icon: "success" });
       } catch (err) {
         this.error = (err && err.message) || "企业注册失败";

@@ -4,7 +4,11 @@
 
   var App = window.App;
   var user = window.session.get_user();
-  var can_edit = user.role === "operator" || user.role === "admin";
+  // 运输路线填写：操作员、管理员与企业负责人可写；企业管理员/质检员只读
+  var can_edit =
+    user.role === "operator" ||
+    user.role === "admin" ||
+    user.role === "enterprise_owner";
   var PAGE_SIZE = 10;
   var state = { page: 1, batch_no: "", status: "" };
   var create_modal = null;

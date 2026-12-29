@@ -41,4 +41,4 @@
 - **复用校验器**：统一调用 `common/validators.py`（`require_length`、`require_one_of`、`require_positive_int`、`optional_text` 等），不重复写 if 校验。
 - **禁止事项**：禁止在 DTO 中访问数据库或调用 model/service；禁止在 DTO 中拼接 SQL；禁止自行定义错误码（统一 1001/4002）。
 - **同步要求**：新增 DTO 须同步 `docs/详细设计说明书.md` 与相关测试（`test_dto.py`、`test_account_dto.py`、`test_notification_dto.py` 等）。
-- **评审与基线**：按需加载 `review/code-review.md` L2；提交前 `python check_all.py` 6/6（当前基线 834 项 pytest、77 个接口、18 张表）。
+- **评审与基线**：按需加载 `review/code-review.md` L2；提交前 `python check_all.py` 6/6（当前基线 1119 项 pytest、100 个接口、22 张表）。

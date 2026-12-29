@@ -4,7 +4,8 @@
 
   var App = window.App;
   var user = window.session.get_user();
-  var is_inspector = user.role === "inspector";
+  // 质检录入：质检员与企业负责人可操作；其余角色只读
+  var is_inspector = user.role === "inspector" || user.role === "enterprise_owner";
   var PAGE_SIZE = 10;
   var state = { page: 1 };
 

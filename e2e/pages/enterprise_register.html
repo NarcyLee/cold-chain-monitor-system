@@ -33,6 +33,16 @@
         <input class="form-control" id="contact-phone" name="contact_phone" type="text"
                maxlength="32" placeholder="请输入联系电话" required>
       </div>
+      <div class="mb-3">
+        <label class="form-label" for="owner-username">负责人账号（自定义，可选）</label>
+        <input class="form-control" id="owner-username" name="admin_username" type="text"
+               maxlength="32" autocomplete="username" placeholder="字母开头，3~32 位；不填由系统生成">
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="owner-password">负责人初始密码（可选）</label>
+        <input class="form-control" id="owner-password" name="admin_password" type="password"
+               maxlength="64" autocomplete="new-password" placeholder="8~64 位；不填由系统生成">
+      </div>
       <div class="alert alert-danger py-2 d-none" id="register-error" role="alert"></div>
       <button class="btn btn-primary w-100" type="submit" id="register-submit">注册企业</button>
     </form>

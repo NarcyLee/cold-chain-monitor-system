@@ -2,6 +2,7 @@
   "appId": "com.coldtrace.app",
   "appName": "ColdTrace",
   "webDir": "www",
+  "appServerUrl": "http://192.168.118.150:5000",
   "server": {
     "androidScheme": "http",
     "cleartext": true

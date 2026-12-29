@@ -158,6 +158,80 @@
       "</tbody></table></div>";
   }
 
+  /** 追加：全链路流转流水线展示，串联批次基础→入库→出库→车辆+路线→签收 */
+  function render_pipeline(data) {
+    var el = document.getElementById("trace-pipeline");
+    if (!el) {
+      return;
+    }
+    var batch = data.batch || {};
+    var inbound = data.inbound;
+    var outbound = data.outbound;
+    var vehicle = data.vehicle;
+    var routes = data.routes || [];
+    var steps = [
+      {
+        label: "批次基础",
+        text: batch.batch_no
+          ? batch.product_name + "（" + App.status_badge(batch.status, "batch") + "）"
+          : "-",
+      },
+      {
+        label: "入库冷库",
+        text: inbound
+          ? App.to_datetime(inbound.created_at) + " · " + App.escape_html(inbound.location || "-")
+          : "暂无入库记录",
+      },
+      {
+        label: "出库记录",
+        text: outbound
+          ? App.to_datetime(outbound.created_at) + " · " + App.escape_html(outbound.location || "-")
+          : "暂无出库记录",
+      },
+      {
+        label: "分配车辆",
+        text: vehicle
+          ? App.escape_html(vehicle.plate_no) +
+            (vehicle.carrier ? "（" + App.escape_html(vehicle.carrier) + "）" : "") +
+            " · " + App.escape_html(vehicle.status || "-")
+          : "暂未分配车辆",
+      },
+      {
+        label: "运输路线",
+        text: routes.length
+          ? routes
+              .map(function (r) {
+                var sign = r.status === "completed"
+                  ? " · 已签收（" + App.escape_html(r.signed_by || "-") + "，" +
+                    App.to_datetime(r.signed_at) + "）"
+                  : " · " + App.escape_html(r.status || "-");
+                return (
+                  App.escape_html(r.origin) + " → " + App.escape_html(r.destination) +
+                  (r.waypoints ? "（途经：" + App.escape_html(r.waypoints) + "）" : "") + sign
+                );
+              })
+              .join("<br>")
+          : "暂无运输路线",
+      },
+      {
+        label: "监测与质检",
+        text: "温湿度、告警、质检记录见上方对应区块",
+      },
+    ];
+    el.innerHTML =
+      '<ul class="list-group">' +
+      steps
+        .map(function (s) {
+          return (
+            '<li class="list-group-item">' +
+            "<strong>" + s.label + "：</strong>" + s.text +
+            "</li>"
+          );
+        })
+        .join("") +
+      "</ul>";
+  }
+
   function query() {
     var no = document.getElementById("trace-batch").value.trim();
     if (!no) {
@@ -174,6 +248,16 @@
         render_alarms(data.alarms || []);
         render_quality(data.quality_checks || []);
         render_equipment(data.equipment || []);
+        // 追加：异步加载流水线区块，失败不影响原有溯源展示
+        window.api
+          .get("/trace/" + encodeURIComponent(no) + "/pipeline")
+          .then(render_pipeline)
+          .catch(function () {
+            var el = document.getElementById("trace-pipeline");
+            if (el) {
+              el.innerHTML = '<div class="empty-hint">流水线信息暂不可用</div>';
+            }
+          });
       })
       .catch(function (err) {
         document.getElementById("trace-result").classList.add("d-none");

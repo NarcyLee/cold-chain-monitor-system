@@ -31,7 +31,7 @@
 
 **加载时机**：修改网关拦截规则、配置项、管理接口或访问日志时加载本节与 `review/code-review.md` 第 3 节。
 
-- **不改业务接口**：网关只作为前置层，不得修改业务蓝图路由与既有 77 个接口；新增管理接口须同步 `docs/api.md` 与 `docs/概要设计说明书.md` 表 5。
+- **不改业务接口**：网关只作为前置层，不得修改业务蓝图路由与既有 100 个接口；新增管理接口须同步 `docs/api.md` 与 `docs/概要设计说明书.md` 表 5。
 - **参数化**：访问日志查询沿用 `model/` 参数化查询，筛选条件走 DTO 校验。
 - **命名规范**：函数 `snake_case`、类 `PascalCase`、常量 `SNAKE_CASE`；配置项集中在 `gateway_config.py`，不在核心逻辑中硬编码。
-- **评审与安全**：按需加载 `review/security-review-checklist.md` S-08；提交前 `python check_all.py` 6/6（基线 834 项 pytest、18 张表）。
+- **评审与安全**：按需加载 `review/security-review-checklist.md` S-08；提交前 `python check_all.py` 6/6（基线 1119 项 pytest、22 张表）。

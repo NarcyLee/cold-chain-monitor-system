@@ -1,7 +1,7 @@
 {
-  "name": "冷链溯源质检员端",
+  "name": "ColdTrace Web 镜像版移动端",
   "appid": "__UNI__COLDCHAIN",
-  "description": "冷链两段溯源监测系统质检员移动端（Vue3）",
+  "description": "冷链两段溯源监测系统 Web 镜像版移动端（Vue3），登录页 1:1 复刻 Web、服务地址内置无需填写，26 页面与 Web 一一对应，主打质检员现场作业并支持全部角色完整操作，权限由后端统一管控",
   "versionName": "1.0.0",
   "versionCode": "100",
   "transformPx": false,
@@ -19,7 +19,7 @@
     }
   },
   "h5": {
-    "title": "冷链溯源质检员端"
+    "title": "ColdTrace Web 镜像版移动端"
   },
   "vueVersion": "3"
 }

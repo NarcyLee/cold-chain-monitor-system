@@ -26,6 +26,7 @@ from common import tenant
 from common.constants import (
     ROLE_ADMIN,
     ROLE_ENTERPRISE_ADMIN,
+    ROLE_ENTERPRISE_OWNER,
     ROLE_INSPECTOR,
     ROLE_OPERATOR,
     STATUS_USER_ENABLED,
@@ -142,15 +143,26 @@ def test_employee_register_dto_requires_invite():
         EmployeeRegisterDTO.from_dict({"username": "staff01", "password": "pass12345"})
 
 
-def test_employee_register_dto_invalid_username_and_password():
-    """账号格式非法/密码过短 → 1001。"""
+def test_employee_register_dto_ignores_username_and_validates_password():
+    """自动账号规则：DTO 不再校验客户端传入账号；密码过短仍 → 1001。"""
+    dto = EmployeeRegisterDTO.from_dict(
+        {
+            "username": "1bad",
+            "password": "pass12345",
+            "invite_code": "ABC",
+            "enterprise_name": "鲜达",
+        }
+    )
+    assert dto.password == "pass12345"
+    assert not hasattr(dto, "username")
     with pytest.raises(ValidationError):
         EmployeeRegisterDTO.from_dict(
-            {"username": "1bad", "password": "pass12345", "invite_code": "ABC"}
-        )
-    with pytest.raises(ValidationError):
-        EmployeeRegisterDTO.from_dict(
-            {"username": "staff01", "password": "123", "invite_code": "ABC"}
+            {
+                "username": "staff01",
+                "password": "123",
+                "invite_code": "ABC",
+                "enterprise_name": "鲜达",
+            }
         )
 
 
@@ -220,7 +232,7 @@ def test_register_enterprise_creates_admin(monkeypatch):
     admin = result["admin"]
     assert admin["username"].startswith("ent5admin")
     created = state["users"][admin["username"]]
-    assert created["role"] == ROLE_ENTERPRISE_ADMIN
+    assert created["role"] == ROLE_ENTERPRISE_OWNER
     assert created["enterprise_id"] == 5
     assert created["password_hash"] == "hashed:" + admin["password"]
     assert admin["password"] != created["password_hash"]
@@ -353,6 +365,17 @@ def _stub_employee_deps(monkeypatch, state):
         "consume_invite",
         lambda invite_id, username: state.get("consume_result", 1),
     )
+    serial_state = {"value": state.get("serial_start", 0)}
+
+    def fake_allocate_serial(enterprise_id, role_code):
+        serial_state["value"] += 1
+        return serial_state["value"]
+
+    monkeypatch.setattr(
+        enterprise_service.enterprise_model,
+        "allocate_account_serial",
+        fake_allocate_serial,
+    )
 
     def fake_get_user(name):
         if state.get("inserted_user"):
@@ -388,7 +411,7 @@ def _invite(**overrides):
 
 
 def test_employee_register_ok(monkeypatch):
-    """员工注册成功：归属邀请码企业、分配目标角色、消耗邀请码、昵称默认账号。"""
+    """员工注册成功：自动生成账号（企业ID_角色标识_4位流水号），昵称默认自动账号。"""
     state = {"code": "ABCD2345", "invite": _invite()}
     _stub_employee_deps(monkeypatch, state)
     result = enterprise_service.register_employee(
@@ -399,12 +422,12 @@ def test_employee_register_ok(monkeypatch):
             "enterprise_name": "鲜达",
         }
     )
-    assert result["username"] == "staff01"
+    assert result["username"] == "E7_QC_0001"
     assert "password_hash" not in result
     created = state["inserted_user"]
     assert created["enterprise_id"] == 7
     assert created["role"] == ROLE_INSPECTOR
-    assert created["nickname"] == "staff01"
+    assert created["nickname"] == "E7_QC_0001"
     assert created["password_hash"] == "hashed:pass12345"
 
 
@@ -472,7 +495,7 @@ def test_employee_register_race_consumed(monkeypatch):
 
 
 def test_employee_register_existing_username(monkeypatch):
-    """账号已存在 → 2004。"""
+    """自动生成账号连续 20 次与已有账号重名 → 2004，不落库。"""
     state = {
         "code": "ABCD2345",
         "invite": _invite(),
@@ -489,6 +512,7 @@ def test_employee_register_existing_username(monkeypatch):
             }
         )
     assert exc.value.code == 2004
+    assert "inserted_user" not in state
 
 
 def test_employee_register_enterprise_name_mismatch(monkeypatch):
@@ -717,6 +741,57 @@ def test_upload_avatar_saves_uuid_file(monkeypatch, tmp_path):
     assert "a.png" != saved_name
     assert (tmp_path / "uploads" / "avatars" / saved_name).read_bytes() == b"png-bytes"
     assert profile["avatar_url"] == "/" + avatar_path
+
+
+def test_upload_avatar_with_absolute_dir_keeps_url_relative(monkeypatch, tmp_path):
+    """avatar_dir 配成绝对路径时：入库仍为 uploads/avatars/<文件名>，URL 正确可访问。"""
+    abs_dir = tmp_path / "abs_avatars"
+    state = {
+        "row": {
+            "id": 3,
+            "username": "op01",
+            "role": ROLE_OPERATOR,
+            "enterprise_id": None,
+            "nickname": "小王",
+            "avatar": None,
+        },
+        "updated": [],
+    }
+    _stub_profile_user(monkeypatch, state)
+    monkeypatch.setattr(
+        profile_service,
+        "get_avatar_config",
+        lambda: {
+            "avatar_dir": str(abs_dir),
+            "max_bytes": 1024,
+            "allowed_ext": ("jpg", "jpeg", "png", "gif", "webp"),
+        },
+    )
+    file_storage = FileStorage(stream=io.BytesIO(b"png-bytes"), filename="a.png")
+    profile = profile_service.upload_avatar(3, file_storage)
+    avatar_path = profile["avatar"]
+    saved_name = avatar_path.rsplit("/", 1)[-1]
+    assert avatar_path == "uploads/avatars/" + saved_name
+    assert profile["avatar_url"] == "/uploads/avatars/" + saved_name
+    assert (abs_dir / saved_name).read_bytes() == b"png-bytes"
+
+
+def test_profile_avatar_url_normalizes_legacy_absolute_path(monkeypatch):
+    """历史绝对路径头像值：avatar_url 归一到 /uploads/avatars/<文件名>，不再 404。"""
+    state = {
+        "row": {
+            "id": 3,
+            "username": "op01",
+            "role": ROLE_OPERATOR,
+            "enterprise_id": None,
+            "nickname": "小王",
+            "avatar": "D:/x/uploads/avatars/abc123.jpg",
+        },
+        "updated": [],
+    }
+    _stub_profile_user(monkeypatch, state)
+    profile = profile_service.get_profile(3)
+    assert profile["avatar_url"] == "/uploads/avatars/abc123.jpg"
 
 
 # ===================================================================

@@ -1,7 +1,11 @@
 """设备维保工单路由（FR-22）：接收参数、鉴权、调用 service、返回 json。
 
-权限口径：管理员可增改维保工单并触发校准到期提醒推送；操作员只读查看；
-质检员无维保工单访问入口（权限由公共权限层强制校验并写越权日志）。
+权限口径（新口径：维保申请 + 维保结果合一）：
+- 操作员可新建工单提交维保申请（仅填写设备与异常描述），不能填写维保结果、不能审核/办结；
+- 管理员（管理员系，企业负责人/企业管理员自动放行）可审核（办结/驳回）、填写维保内容/结果/
+  下次校准时间，办结后自动回写设备校准信息；并触发校准到期提醒推送；
+- 列表与详情对管理员与操作员只读开放；质检员无维保工单访问入口。
+权限由公共权限层强制校验并写越权日志。
 """
 
 from flask import Blueprint, request
@@ -17,9 +21,17 @@ maintenance_bp = Blueprint("maintenance", __name__, url_prefix="/api")
 
 
 def _current_admin():
-    """仅管理员可维护维保工单与推送校准提醒。"""
+    """仅管理员审核维保工单并推送校准提醒。"""
     payload = auth_service.check_permission(
         extract_token(request.headers.get("Authorization")), [ROLE_ADMIN]
+    )
+    return payload["username"]
+
+
+def _current_reporter():
+    """操作员与管理员系均可提交维保申请。"""
+    payload = auth_service.check_permission(
+        extract_token(request.headers.get("Authorization")), [ROLE_OPERATOR, ROLE_ADMIN]
     )
     return payload["username"]
 
@@ -46,16 +58,16 @@ def list_orders():
 
 @maintenance_bp.post("/maintenance/orders")
 def create_order():
-    """接口 74：新增维保工单；仅管理员。"""
+    """接口 74：提交维保申请（设备 + 异常描述）；操作员与管理员系可调用。"""
     data = request.get_json() or {}
-    return success(maintenance_service.create_order(data, _current_admin()))
+    return success(maintenance_service.create_order(data, _current_reporter()))
 
 
 @maintenance_bp.put("/maintenance/orders/<int:order_id>")
 def update_order(order_id):
-    """接口 75：修改/完成维保工单；仅管理员，工单不存在返回 7003。"""
+    """接口 75：管理员审核维保工单（办结/驳回）；操作员不可调用，不存在返回 7003。"""
     data = request.get_json() or {}
-    return success(maintenance_service.update_order(order_id, data, _current_admin()))
+    return success(maintenance_service.review_order(order_id, data, _current_admin()))
 
 
 @maintenance_bp.get("/maintenance/orders/<int:order_id>")

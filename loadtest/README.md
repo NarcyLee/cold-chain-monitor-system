@@ -1,6 +1,6 @@
 # Locust 压测脚本说明（FR-20 压测支撑）
 
-本目录提供冷链两段溯源监测系统的接口性能压测脚本，**只新增脚本与依赖配置，不修改任何业务代码、数据表与现有 77 个接口**。压测目标为**真实本地 Flask 服务 + MySQL**，与功能测试（monkeypatch 隔离数据库）互补。
+本目录提供冷链两段溯源监测系统的接口性能压测脚本，**只新增脚本与依赖配置，不修改任何业务代码、数据表与现有 100 个接口**。压测目标为**真实本地 Flask 服务 + MySQL**，与功能测试（monkeypatch 隔离数据库）互补。
 
 ## 一、文件清单
 
@@ -84,7 +84,7 @@ Locust 报告（终端实时 / `--html` 生成 HTML）关键指标：
 
 **加载时机**：修改压测场景、断言或运行说明时加载本节。
 
-- **边界**：本目录独立，不改动业务代码、数据表与现有 77 个接口；仅新增脚本与精确版本依赖（`locust==2.32.10`）。
+- **边界**：本目录独立，不改动业务代码、数据表与现有 100 个接口；仅新增脚本与精确版本依赖（`locust==2.32.10`）。
 - **只读优先**：场景以只读查询为主；唯一写操作（告警确认）默认关闭，经环境变量 `LOCUST_ENABLE_ALARM_CONFIRM` 显式开启。
 - **运行约束**：不启动长期驻留服务、不自动执行压测；由人工启动本地 Flask+MySQL 后运行；压测前须调大 `config.ini` 的 `login_max_attempts`，避免 1006 限流。
-- **评审与安全**：按需加载 `review/code-review.md` L1 与 `review/security-review-checklist.md` S-11；提交前 `python check_all.py` 6/6（834 项 pytest 零回归）。
+- **评审与安全**：按需加载 `review/code-review.md` L1 与 `review/security-review-checklist.md` S-11；提交前 `python check_all.py` 6/6（1119 项 pytest 零回归）。

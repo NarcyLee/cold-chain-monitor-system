@@ -4,7 +4,7 @@
 {% block content %}
 <div class="ct-page">
 <div class="alert alert-info py-2">
-  维保工单独立记录设备每次维保的完整明细，与设备台账中的「维保记录摘要」区分保存；工单完成（状态为已完成）时自动回写设备的上次校准时间与校准周期，并清除校准逾期标记。
+  维保工单为「维保申请 + 维保结果合一」：操作员发现设备异常后填写设备与异常描述提交申请（不能填写维保结果、不能修改审核状态）；管理员审核，通过并办结时填写维保时间、维保人、维保内容、维保结果、下次校准时间，办结后自动回写设备的上次校准时间与校准周期并清除校准逾期标记；也可填写审核意见驳回申请。
 </div>
 
 <div class="card">
@@ -17,11 +17,12 @@
         </select>
       </div>
       <div class="col-auto">
-        <label class="form-label" for="f-status">状态</label>
+        <label class="form-label" for="f-status">审核状态</label>
         <select class="form-select form-select-sm" id="f-status">
           <option value="">全部</option>
-          <option value="pending">待维保</option>
-          <option value="completed">已完成</option>
+          <option value="pending">待审核</option>
+          <option value="completed">已办结</option>
+          <option value="rejected">驳回</option>
         </select>
       </div>
       <div class="col-auto">
@@ -37,18 +38,23 @@
         <input class="form-control form-control-sm" id="f-maintainer" placeholder="模糊">
       </div>
       <div class="col-auto">
+        <label class="form-label" for="f-applicant">申请人</label>
+        <input class="form-control form-control-sm" id="f-applicant" placeholder="模糊">
+      </div>
+      <div class="col-auto">
         <button class="btn btn-sm btn-primary" type="submit">查询</button>
       </div>
       <div class="col-auto ms-auto">
         <button class="btn btn-sm btn-outline-warning d-none" type="button" id="notify-btn" data-roles="admin">推送校准到期提醒</button>
-        <button class="btn btn-sm btn-success d-none" type="button" id="create-btn" data-roles="admin">新增工单</button>
+        <button class="btn btn-sm btn-success d-none" type="button" id="create-btn" data-roles="admin,operator">提交维保申请</button>
       </div>
     </form>
     <div class="table-responsive">
       <table class="table table-hover align-middle mb-2" data-table-enhance>
         <thead><tr>
-          <th>设备编号</th><th>维保时间</th><th>维保人</th><th>维保内容</th>
-          <th>结果</th><th>下次校准</th><th>状态</th><th class="text-end">操作</th>
+          <th>设备编号</th><th>异常描述</th><th>申请人</th><th>审核状态</th>
+          <th>维保时间</th><th>维保人</th><th>维保内容</th><th>结果</th>
+          <th>下次校准</th><th>审核人</th><th>审核意见</th><th class="text-end">操作</th>
         </tr></thead>
         <tbody id="order-body"></tbody>
       </table>
@@ -57,35 +63,62 @@
   </div>
 </div>
 
-<div class="modal fade" id="edit-modal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content">
+<div class="modal fade" id="create-modal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
     <div class="modal-header">
-      <h5 class="modal-title" id="edit-title">新增维保工单</h5>
+      <h5 class="modal-title">提交维保申请</h5>
       <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="关闭"></button>
     </div>
     <div class="modal-body">
-      <input type="hidden" id="m-id">
-      <div class="row g-2">
-        <div class="col-md-6"><label class="form-label" for="m-equipment">关联设备</label>
-          <select class="form-select" id="m-equipment"></select></div>
-        <div class="col-md-6"><label class="form-label" for="m-maintainer">维保人</label><input class="form-control" id="m-maintainer"></div>
-        <div class="col-md-6"><label class="form-label" for="m-at">维保时间</label><input class="form-control" id="m-at" type="datetime-local"></div>
-        <div class="col-md-6"><label class="form-label" for="m-next">下次校准时间</label><input class="form-control" id="m-next" type="datetime-local"></div>
-        <div class="col-md-6"><label class="form-label" for="m-result">维保结果</label>
-          <select class="form-select" id="m-result">
-            <option value="pass">合格</option><option value="fail">不合格</option>
-          </select></div>
-        <div class="col-md-6"><label class="form-label" for="m-status">工单状态</label>
-          <select class="form-select" id="m-status">
-            <option value="completed">已完成（回写设备校准信息）</option>
-            <option value="pending">待维保</option>
-          </select></div>
-        <div class="col-12"><label class="form-label" for="m-content">维保内容</label><textarea class="form-control" id="m-content" rows="3"></textarea></div>
+      <div class="mb-2">
+        <label class="form-label" for="c-equipment">关联设备</label>
+        <select class="form-select" id="c-equipment"></select>
+      </div>
+      <div class="mb-2">
+        <label class="form-label" for="c-issue">异常描述</label>
+        <textarea class="form-control" id="c-issue" rows="3" placeholder="请描述设备异常情况，便于管理员审核并安排维保"></textarea>
       </div>
     </div>
     <div class="modal-footer">
       <button class="btn btn-secondary" type="button" data-bs-dismiss="modal">取消</button>
-      <button class="btn btn-primary" type="button" id="m-submit">保存</button>
+      <button class="btn btn-primary" type="button" id="c-submit">提交申请</button>
+    </div>
+  </div></div>
+</div>
+
+<div class="modal fade" id="review-modal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content">
+    <div class="modal-header">
+      <h5 class="modal-title">审核维保工单</h5>
+      <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="关闭"></button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="r-id">
+      <div class="mb-2">
+        <label class="form-label" for="r-status">审核结果</label>
+        <select class="form-select" id="r-status">
+          <option value="completed">通过并办结（填写维保内容与结果，回写设备校准信息）</option>
+          <option value="rejected">驳回</option>
+        </select>
+      </div>
+      <div class="row g-2" id="r-maintenance-fields">
+        <div class="col-md-6"><label class="form-label" for="r-at">维保时间</label><input class="form-control" id="r-at" type="datetime-local"></div>
+        <div class="col-md-6"><label class="form-label" for="r-next">下次校准时间</label><input class="form-control" id="r-next" type="datetime-local"></div>
+        <div class="col-md-6"><label class="form-label" for="r-maintainer">维保人</label><input class="form-control" id="r-maintainer"></div>
+        <div class="col-md-6"><label class="form-label" for="r-result">维保结果</label>
+          <select class="form-select" id="r-result">
+            <option value="pass">合格</option><option value="fail">不合格</option>
+          </select></div>
+        <div class="col-12"><label class="form-label" for="r-content">维保内容</label><textarea class="form-control" id="r-content" rows="3"></textarea></div>
+      </div>
+      <div class="mt-2">
+        <label class="form-label" for="r-comment">审核意见（驳回时必填）</label>
+        <textarea class="form-control" id="r-comment" rows="2"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" type="button" data-bs-dismiss="modal">取消</button>
+      <button class="btn btn-primary" type="button" id="r-submit">提交审核</button>
     </div>
   </div></div>
 </div>

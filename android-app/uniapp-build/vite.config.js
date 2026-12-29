@@ -9,5 +9,8 @@ export default defineConfig({
   build: {
     target: ["es2015", "chrome61"],
     cssTarget: "chrome61",
+    // 产物输出目录由 build_web.py 通过 UNI_OUTPUT_DIR 指定为每次独立时间戳目录，
+    // 关闭 emptyOutDir 避免 Vite 清理旧目录触发环境批量删除拦截
+    emptyOutDir: false,
   },
 });

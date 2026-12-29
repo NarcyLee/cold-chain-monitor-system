@@ -30,6 +30,13 @@ HTTP_STATUS_MAP = {
     3011: 400,
     3012: 404,
     3013: 409,
+    # 冷链批次流转流水线（车辆状态与出库调度）
+    3014: 409,
+    3015: 409,
+    3016: 422,
+    # 车辆温湿度调节申请单
+    3018: 404,
+    3019: 409,
     4002: 400,
     4003: 404,
     4004: 422,
@@ -68,6 +75,7 @@ HTTP_STATUS_MAP = {
     9109: 404,
     9110: 400,
     9111: 400,
+    9112: 409,
     # FR-24 手机号验证码登录 + 企业负责人首次登录强制修改模块
     9201: 400,
     9202: 409,
@@ -521,6 +529,13 @@ class EnterpriseNameMismatchError(BusinessError):
         super().__init__(9111, message)
 
 
+class AccountSerialExhaustedError(BusinessError):
+    """9112 企业成员账号 4 位流水号已用尽（409）。"""
+
+    def __init__(self, message="企业成员账号流水号已达 4 位上限（9999）"):
+        super().__init__(9112, message)
+
+
 class InvalidPhoneError(BusinessError):
     """9201 手机号格式非法（400）。"""
 
@@ -575,3 +590,38 @@ class ForceChangeNotAllowedError(BusinessError):
 
     def __init__(self, message="当前账号无需执行首次登录信息修改"):
         super().__init__(9208, message)
+
+
+class NoIdleVehicleError(BusinessError):
+    """3014 本企业暂无空闲车辆，禁止强行分配出库（409）。"""
+
+    def __init__(self, message="本企业暂无空闲车辆，无法分配出库，请先完成在运批次签收或新增车辆"):
+        super().__init__(3014, message)
+
+
+class VehicleOccupiedError(BusinessError):
+    """3015 车辆非空闲或已绑定在运批次，同一车辆同一时间只能绑定一个在运批次（409）。"""
+
+    def __init__(self, message="所选车辆非空闲或已绑定在运批次，请重新选择空闲车辆"):
+        super().__init__(3015, message)
+
+
+class SignOffNotAllowedError(BusinessError):
+    """3016 签收条件不满足：批次非转运中或无在运车辆绑定（422）。"""
+
+    def __init__(self, message="当前批次不满足签收条件，仅转运中且已分配车辆的批次可签收"):
+        super().__init__(3016, message)
+
+
+class VehicleAdjustmentNotFoundError(BusinessError):
+    """3018 调节申请单不存在或不属于本企业（404）。"""
+
+    def __init__(self, message="车辆温湿度调节申请不存在或不属于当前企业"):
+        super().__init__(3018, message)
+
+
+class VehicleAdjustmentExistsError(BusinessError):
+    """3019 同一车辆已有未完成的温湿度调节申请（409）。"""
+
+    def __init__(self, message="该车辆已有调节中的温湿度申请，请勿重复提交"):
+        super().__init__(3019, message)

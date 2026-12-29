@@ -20,7 +20,7 @@
 ### 1.3 测试范围与约束
 
 - **范围内**：Web 管理端 13 项（FR-01~FR-13）必做功能及已授权的 FR-14 冷链设备台账商业化增值模块、50 个接口、BR-01～BR-05 五类业务规则、温湿度仿真数据链路、静态校验。
-- **范围外**：UniApp 移动端（本阶段仅文档设计）、真实传感器硬件、大规模生产并发性能、对外 Web 服务。
+- **范围外**：真实传感器硬件、大规模生产并发性能、对外 Web 服务。
 - **约束**：温湿度原始数据仅由仿真脚本生成，测试中不得通过接口人工写入或修改；滞环判定仅使用经典自控继电滞环双阈值概念；固定随机种子保证数据可复现。
 
 ### 1.4 测试环境
@@ -410,7 +410,7 @@ Web 功能深化新增通用表格增强工具 `static/js/table-enhance.js`（�
 
 ## 8.3 性能压测（Locust）
 
-`loadtest/` 为独立压测目录，目标为**真实本地 Flask 服务 + MySQL**，与 monkeypatch 隔离的功能测试互补；只新增脚本与依赖配置，不修改任何业务代码、数据表与现有 77 个接口。依赖精确版本 `locust==2.32.10`（`loadtest/requirements-loadtest.txt`），与生产依赖分离。
+`loadtest/` 为独立压测目录，目标为**真实本地 Flask 服务 + MySQL**，与 monkeypatch 隔离的功能测试互补；只新增脚本与依赖配置，不修改任何业务代码、数据表与现有 100 个接口。依赖精确版本 `locust==2.32.10`（`loadtest/requirements-loadtest.txt`），与生产依赖分离。
 
 **表 12-3 压测场景表**
 
@@ -452,19 +452,19 @@ Web 功能深化新增通用表格增强工具 `static/js/table-enhance.js`（�
 
 ## 8.5 全链路溯源报告 PDF（路线 C）
 
-新增 `cold_chain/tests/test_trace_report.py`（12 项），验证接口 69 全链路溯源报告 PDF：分层覆盖 service（PDF 字节流 `%PDF` 头、STSong 中文字体、ASCII 文件名、批次不存在 5004、批次编号缺失 1001、导出写操作日志）与 route（接口 69 响应头 `application/pdf` + 下载文件名 + `no-store`、管理员+操作员白名单、质检员 1003、参数透传、接口 43 仍独立注册）。复用现有 18 张表不建新表，不改动接口 43 质检报告行为。OCR 无关；报告含批次/流转/温湿度/告警/质检/设备六类数据，每类明细上限 200 条、长文本折行、自动翻页。
+新增 `cold_chain/tests/test_trace_report.py`（12 项），验证接口 69 全链路溯源报告 PDF：分层覆盖 service（PDF 字节流 `%PDF` 头、STSong 中文字体、ASCII 文件名、批次不存在 5004、批次编号缺失 1001、导出写操作日志）与 route（接口 69 响应头 `application/pdf` + 下载文件名 + `no-store`、管理员+操作员白名单、质检员 1003、参数透传、接口 43 仍独立注册）。复用现有 22 张表不建新表，不改动接口 43 质检报告行为。OCR 无关；报告含批次/流转/温湿度/告警/质检/设备六类数据，每类明细上限 200 条、长文本折行、自动翻页。
 
 ## 8.6 Prometheus 指标埋点（路线 B-1）
 
-新增 `cold_chain/metrics/` 包与 `cold_chain/tests/test_metrics.py`（11 项），非侵入式埋点：不改动 77 个业务接口、18 张表与业务规则，仅通过 `init_metrics(app)` 注入 before/after/teardown 钩子与 `/metrics` 运维端点（非 `/api` 前缀，不计入业务接口）。四类指标：`coldchain_http_requests_total`（method/endpoint/status）、`coldchain_http_request_duration_seconds`（method/endpoint）、`coldchain_http_requests_in_flight`、`coldchain_business_errors_total`（error_code）。测试覆盖：指标定义/标签/文本导出、埋点函数 fail-open、钩子计数平衡、`/metrics` 端点、埋点异常不阻断业务。依赖 `prometheus_client==0.21.1`（精确版本，写入 `cold_chain/requirements.txt`）。prometheus_client 缺失时降级为 no-op，绝不阻断业务。
+新增 `cold_chain/metrics/` 包与 `cold_chain/tests/test_metrics.py`（11 项），非侵入式埋点：不改动 100 个业务接口、22 张表与业务规则，仅通过 `init_metrics(app)` 注入 before/after/teardown 钩子与 `/metrics` 运维端点（非 `/api` 前缀，不计入业务接口）。四类指标：`coldchain_http_requests_total`（method/endpoint/status）、`coldchain_http_request_duration_seconds`（method/endpoint）、`coldchain_http_requests_in_flight`、`coldchain_business_errors_total`（error_code）。测试覆盖：指标定义/标签/文本导出、埋点函数 fail-open、钩子计数平衡、`/metrics` 端点、埋点异常不阻断业务。依赖 `prometheus_client==0.21.1`（精确版本，写入 `cold_chain/requirements.txt`）。prometheus_client 缺失时降级为 no-op，绝不阻断业务。
 
 ## 8.7 结构化日志（路线 B-2）
 
-新增 `cold_chain/logging_config/` 包与 `cold_chain/tests/test_struct_logging.py`（11 项），非侵入式结构化日志：不改动 77 个业务接口、18 张表与业务规则，也不改动任何现有 `logging.*` 调用点，仅通过 `init_structured_logging(app)` 替换根 logger 的 handler 实现全局 JSON 化。`JsonFormatter` 输出单行 JSON（time/level/logger/message/request_id，ERROR 含 exception 栈），`RequestIdFilter` 从网关绑定的请求 ID（共享 `gateway.constants.G_REQUEST_ID`）注入链路标识；分级落盘用 5 个 RotatingFileHandler（debug/info/warning/error/critical，单文件 5MB / 备份 3 份）。测试覆盖：JSON 字段、请求 ID 绑定、异常栈、无请求上下文降级、Formatter/Filter fail-open、分级 handler 挂载、幂等初始化、bad path 降级。结构化日志与业务操作日志（t_operation_log）是两条独立链路，互不干扰；本模块不写数据库。任何日志组件异常一律降级，绝不阻断业务（fail-open）。
+新增 `cold_chain/logging_config/` 包与 `cold_chain/tests/test_struct_logging.py`（11 项），非侵入式结构化日志：不改动 100 个业务接口、22 张表与业务规则，也不改动任何现有 `logging.*` 调用点，仅通过 `init_structured_logging(app)` 替换根 logger 的 handler 实现全局 JSON 化。`JsonFormatter` 输出单行 JSON（time/level/logger/message/request_id，ERROR 含 exception 栈），`RequestIdFilter` 从网关绑定的请求 ID（共享 `gateway.constants.G_REQUEST_ID`）注入链路标识；分级落盘用 5 个 RotatingFileHandler（debug/info/warning/error/critical，单文件 5MB / 备份 3 份）。测试覆盖：JSON 字段、请求 ID 绑定、异常栈、无请求上下文降级、Formatter/Filter fail-open、分级 handler 挂载、幂等初始化、bad path 降级。结构化日志与业务操作日志（t_operation_log）是两条独立链路，互不干扰；本模块不写数据库。任何日志组件异常一律降级，绝不阻断业务（fail-open）。
 
 ## 8.8 Alembic 数据迁移基线（路线 B-3）
 
-新增 `cold_chain/alembic.ini`、`cold_chain/migrations/`（env.py、script.py.mako、versions/000000000001_baseline.py、README.md）与 `cold_chain/tests/test_alembic.py`（10 项），建立数据库版本管理能力，**不修改现有 18 张业务表结构**：基线 revision 的 `upgrade()`/`downgrade()` 均为 no-op（不执行任何 DDL），`target_metadata = None` 避免 autogenerate 误生成改动业务表的迁移；已有库用 `alembic stamp head` 标记基线。连接串不硬编码——`env.py` 从 `config.get_database_config()` 动态构造，敏感信息仍走 config.ini；版本表独立（`alembic_version`），不触碰业务表。fail-open：迁移工具不接入 app.py 启动流程，仅显式运行 alembic 命令时执行，配置缺失报清晰错误不静默连错库。测试覆盖：ini 配置无硬编码连接串、基线 head 唯一、upgrade/downgrade no-op 不产 DDL、DSN 动态构造、配置异常 fail-open。依赖 `alembic==1.14.1`（精确版本）。验证：`alembic heads` 输出 `000000000001 (head)`，schema 仍 18 张表、业务接口仍 77。
+新增 `cold_chain/alembic.ini`、`cold_chain/migrations/`（env.py、script.py.mako、versions/000000000001_baseline.py、README.md）与 `cold_chain/tests/test_alembic.py`（10 项），建立数据库版本管理能力，**不修改现有 21 张业务表结构**：基线 revision 的 `upgrade()`/`downgrade()` 均为 no-op（不执行任何 DDL），`target_metadata = None` 避免 autogenerate 误生成改动业务表的迁移；已有库用 `alembic stamp head` 标记基线。连接串不硬编码——`env.py` 从 `config.get_database_config()` 动态构造，敏感信息仍走 config.ini；版本表独立（`alembic_version`），不触碰业务表。fail-open：迁移工具不接入 app.py 启动流程，仅显式运行 alembic 命令时执行，配置缺失报清晰错误不静默连错库。测试覆盖：ini 配置无硬编码连接串、基线 head 唯一、upgrade/downgrade no-op 不产 DDL、DSN 动态构造、配置异常 fail-open。依赖 `alembic==1.14.1`（精确版本）。验证：`alembic heads` 输出 `000000000001 (head)`，schema 仍 22 张表、业务接口仍 100。
 
 ## 8.9 Docker Compose 部署配置（路线 B-4）
 
@@ -480,7 +480,7 @@ Web 功能深化新增通用表格增强工具 `static/js/table-enhance.js`（�
 
 ## 8.12 校准提醒与设备维保工单（FR-22，授权增值模块）
 
-新增 `cold_chain/tests/test_maintenance.py`（24 项），验证接口 73～77：分层覆盖 dto（必填/限长/枚举白名单/时间归一化与 4002 口径/筛选条件）、service（设备存在性 7001、时间先后 7005、待维保不联动、完成态新增与待维保转已完成联动回写设备校准信息、合并时间校验、校准到期提醒推送携带 system/high 分类与 alarm_id=0/batch_no 占位、按接收人+标题+内容去重、无到期设备推送 0 条）、route（列表放行管理员+操作员且排除质检员、新增/修改/推送仅管理员、days_ahead 透传、详情不存在 7003、7005 按统一映射返回 422）。新增 `t_maintenance_order` 表（schema.sql 落地，不新增 alembic revision）、错误码 7003～7005、页面 P18 与导航项。全程 monkeypatch model 层与日志写入，不连库、不写真文件；保留接口 48 `calibration_due` 到期逻辑，不改变批次三态、滞环判定与质检备注强制规则。
+新增 `cold_chain/tests/test_maintenance.py`（34 项），验证接口 73～77（维保申请 + 维保结果合一）：分层覆盖 dto（申请必填/限长且忽略客户端维保结果与状态字段、审核办结必填维保时间/维保人/维保内容/维保结果/下次校准时间与时间归一化 4002、驳回必填审核意见、查询筛选枚举）、service（设备存在性 7001、申请落库固定待审核且申请人为当前账号、不联动设备、工单不存在 7003、非待审核状态不可审核 7004、办结联动回写设备校准信息并写日志、时间先后 7005、驳回不联动设备、校准到期提醒推送携带 system/high 分类与 alarm_id=0/batch_no 占位并按接收人+标题+内容去重、无到期设备推送 0 条）、route（列表/详情放行管理员+操作员且排除质检员、提交申请放行操作员+管理员系、审核与推送仅管理员、days_ahead 透传、详情不存在 7003、7005 按统一映射返回 422）。新增 `t_maintenance_order` 表（schema.sql 落地，不新增 alembic revision）、错误码 7003～7005、页面 P18 与导航项。全程 monkeypatch model 层与日志写入，不连库、不写真文件；保留接口 48 `calibration_due` 到期逻辑，不改变批次三态、滞环判定与质检备注强制规则。
 
 ## 8.13 企业多租户、邀请码与个人中心（FR-23）
 
@@ -491,7 +491,7 @@ Web 功能深化新增通用表格增强工具 `static/js/table-enhance.js`（�
 4. 权限：check_permission 认证通过写入租户上下文（老账号为空），企业超级管理员在含 ROLE_ADMIN 的准入接口放行且不自动获得质检员专属权限；
 5. route：企业注册/员工注册公开访问，企业信息/邀请码/成员管理仅 enterprise_admin，个人中心始终操作 token 对应用户本人，错误码按统一映射返回（如企业重复 409/9101）。
 
-新增 `t_enterprise`、`t_enterprise_invite` 两张表（schema.sql 共 20 张表），`t_user` 增加 `enterprise_id/nickname/avatar`，全部业务表增加 `enterprise_id` 字段与索引；错误码 9101～9111；页面 P19～P22。全程 monkeypatch 数据访问与日志，不连数据库；原有 834 条 pytest 基线全部通过（合计 886 条）。
+新增 `t_enterprise`、`t_enterprise_invite` 两张表（schema.sql 共 21 张表），`t_user` 增加 `enterprise_id/nickname/avatar`，全部业务表增加 `enterprise_id` 字段与索引；错误码 9101～9111；页面 P19～P22。全程 monkeypatch 数据访问与日志，不连数据库；原有 886 条 pytest 基线全部通过（合计 931 条）。
 
 ## 8.14 个人中心企业展示、手机号验证码登录与负责人首次登录强制修改（FR-24）
 
@@ -523,7 +523,7 @@ Web 功能深化新增通用表格增强工具 `static/js/table-enhance.js`（�
 | FR-12 站内通知 | TC-P10、TC-I（通知相关） |
 | FR-13 品类阈值模板 | TC-I47～I53、TC-F10、test_threshold_service.py（15 例） |
 | FR-14 冷链设备台账 | TC-I64～I71、TC-F13、test_equipment.py（14 例）、test_trace_service.py（equipment 字段） |
-| FR-22 校准提醒与设备维保工单 | test_maintenance.py（24 例） |
+| FR-22 校准提醒与设备维保工单（维保申请 + 审核办结/驳回） | test_maintenance.py（34 例：申请与审核 DTO、落库固定待审核、非待审核 7004、办结联动设备 7005、驳回不联动、权限与错误码映射） |
 | FR-23 企业注册/邀请码/多租户/个人中心 | test_tenant.py（52 例：DTO 校验、企业注册自动建管理员、邀请码生成/无效/过期/已使用/原子消耗、员工注册企业名称一致性校验 9111 与归属企业角色、跨企业成员 9109、昵称修改、头像白名单/大小/uuid 落盘、model 租户过滤与空上下文兼容、check_permission 租户上下文与企业管理员权限、路由鉴权与错误码映射） |
 | FR-24 个人中心企业展示/手机号验证码登录/负责人首次登录强制修改 | test_sms_auth.py（45 例：手机号/验证码 DTO、t_sms_code 参数化 CRUD、模拟验证码频控/一次性/场景隔离/过期、验证码登录与忘记密码、手机号绑定唯一、首次登录强制修改与 9207 锁定、个人中心企业展示与老账号区分、路由鉴权与错误码映射） |
 | BR-01 滞环判定 | TC-U01～U11、TC-B01～B10、TC-J01～J06 |
@@ -572,3 +572,87 @@ Web 功能深化新增通用表格增强工具 `static/js/table-enhance.js`（�
 6. 日志分层：业务操作日志写入 MySQL `t_operation_log`，系统报错日志落本地 log 文件；测试时分别核查。
 7. 并发测试按 2～10 个并发请求设计，具体并发度以测试环境为准。
 8. 课程答辩若有额外格式要求，将同步至验收标准与本测试文档。
+
+## 13. 批次流转流水线测试（新增 23 项，接口 94～97）
+
+新增 `cold_chain/tests/test_dispatch.py`（23 项），全程 monkeypatch model / db 层，不连真实数据库；原有 931 条基线全部通过（合计 954 条）。分层覆盖：
+
+| 层 | 覆盖点 |
+| --- | --- |
+| DTO | `DispatchDTO` 起点必填、车辆正整数校验（1001） |
+| model | `assign_vehicle`/`release_vehicle` 原子状态条件 SQL、`dispatch_with_route` 含 `route_id` 参数化事务写入 |
+| service 出库调度 | 成功链路（占位车辆+写路线+关联流转+日志）、批次不存在 3005、状态顺序 3006、无空闲车辆 3014、车辆非空闲/已绑在运批次 3015、原子占位冲突 3015、写库异常补偿释放车辆 |
+| service 签收 | 成功释放车辆+完结路线、非转运中/无在运绑定/重复签收 3016 |
+| trace_service | `pipeline()` 链路聚合、批次不存在 5004 |
+| bp | 调度/签收白名单 `[operator, admin]`（质检员 403/1003）、空闲车辆与流水线三角色只读、错误码 3014/3016 统一映射 |
+
+新增错误码 3014～3016 见 `docs/error_spec.md`；接口定义见 `docs/api.md` 第 5.25 节；DB 追加字段见 `docs/数据库设计文档.md`。三态枚举、滞环告警、质检备注强制规则与权限基线均未改动。
+
+## 14. 企业成员邀请与角色权限体系测试（新增 80 项）
+
+新增 `cold_chain/tests/test_enterprise_rbac.py`（80 项），全程 monkeypatch model / service 层，不连数据库；原有 954 条基线全部通过（合计 1034 条）。覆盖：
+
+| 分类 | 覆盖点 |
+| --- | --- |
+| 角色权限 | 企业负责人本企业全权限与租户上下文、企业管理员继承管理员级权限但不越权操作员/质检员专属动作、操作员/质检员不可访问管理员白名单 |
+| 邀请码 | DTO 允许企业管理员目标、拒绝企业负责人目标；企业负责人可生成企业管理员/操作员/质检员邀请码；企业管理员生成企业管理员邀请码被后端 403/1003 二次拦截；操作员/质检员无邀请权；未设置角色上下文按最小权限限制；员工注册自动绑定邀请目标角色；负责人邀请码记录不可注册 |
+| 成员管理 | 负责人可启停企业管理员、可互转操作员/质检员；负责人不可改自身角色（2005）且不可被禁用/降级；企业管理员仅可管理操作员/质检员（启停、互转、重置密码），不可修改负责人或其他企业管理员，不可提权为管理员/负责人；成员状态/角色更新 DTO 白名单 |
+| 账号管理越权防护 | 企业管理员/负责人不可通过账号管理创建平台管理员或降级企业负责人 |
+| 流水线权限 | 企业管理员调用出库调度/签收/运输路线新增与状态更新被后端二次拦截 403/1003；操作员/系统管理员（兼容）/企业负责人可执行；企业负责人可访问企业邀请/成员管理路由（路由白名单保持 enterprise_admin 以兼容既有断言） |
+| 车辆档案 | 车辆列表与空闲车辆下拉返回 status 字段（idle/transporting），权限边界沿用管理员/负责人维护、操作员仅选用、质检员仅查看；路由级验证负责人/企业管理员/兼容管理员可新增/编辑车辆，操作员与质检员 403/1003 |
+| 告警与报表审计权限 | 告警确认允许负责人/企业管理员/操作员/兼容管理员并转发 remark（质检员 403/1003）；统计报表面向全部角色只读；审计分析仅负责人/企业管理员/兼容管理员（操作员/质检员 403/1003）；报表导出负责人/企业管理员/操作员可导出（质检员 403/1003）；成员列表仅负责人/企业管理员可查看（操作员/质检员 403/1003） |
+
+## 15. 邀请注册自动账号编码规则测试（新增 13 项）
+
+新增 `cold_chain/tests/test_account_code.py`（13 项），全程 monkeypatch model / service 层，不连数据库；原有 1034 条基线全部通过（合计 1061 条）。覆盖：
+
+| 分类 | 覆盖点 |
+| --- | --- |
+| 账号格式 | `E<企业ID>_<角色标识>_<4位流水号>`：企业管理员 ADM、仓库操作员 OP、质检员 QC；忽略客户端传入 username；格式符合 `validate_username` |
+| 流水号规则 | ADM / OP / QC 按角色独立从 0001 起算、互不占用；同角色连续注册流水号递增；与已有账号重名时消耗下一号重试且不回收；超过 4 位上限 9999 报 409/9112；企业不存在 9102；非法角色标识返回 None |
+| 昵称 | DTO 昵称可选且仅校验长度（≤64）；未填默认同自动账号；允许不同成员使用相同昵称 |
+| 负责人账号 | 企业注册负责人账号自定义且不调用成员流水号分配（不占号） |
+| model 层取号 | `allocate_account_serial(enterprise_id, role_code)` 按角色列（adm_serial/op_serial/qc_serial）使用 `SELECT ... FOR UPDATE` 行锁 + 递增 UPDATE 并提交；企业不存在或角色标识非法返回 None |
+
+新增错误码 9112 见 `docs/error_spec.md`；接口说明见 `docs/api.md` 第 5.23.2 节；DB 字段 `t_enterprise.adm_serial` / `op_serial` / `qc_serial` 见 `docs/数据库设计文档.md`。原有权限逻辑、三态枚举、滞环判定、质检备注强制规则均未改动。
+
+## 16. 所有企业负责人/管理员新增车辆显式授权测试（新增 14 项）
+
+新增 `cold_chain/tests/test_vehicle_archive_grant.py`（14 项），全程 monkeypatch model / service 层，不连数据库；原有 1047 条基线全部通过（合计 1061 条）。覆盖：
+
+| 分类 | 覆盖点 |
+| --- | --- |
+| 显式白名单 | `archive_bp._ARCHIVE_MANAGER_ROLES` 显式包含 `enterprise_owner`/`enterprise_admin`/`admin`，不含 `operator`/`inspector` |
+| 全企业授权 | 参数化企业 ID 1/7/42/10001 与负责人/企业管理员两类角色，均能新增车辆、租户上下文自动归属、白名单被真实透传 |
+| 默认状态与租户 SQL | `insert_vehicle` 参数化 SQL 追加 `enterprise_id`、不显式写 `status`（DB 默认 idle） |
+| 列表与空闲下拉 | 负责人/企业管理员车辆列表与 `/api/vehicles/available` 均返回 `status`（idle/transporting） |
+| 越权边界 | 操作员/质检员新增车辆返回 403/1003 |
+
+`route/archive_bp.py` 将档案维护白名单显式扩展至企业负责人/企业管理员/系统管理员，覆盖所有企业；操作员/质检员仍禁止维护，原有权限、账号编码与三态等基线不变。
+
+## 17. 车牌号绑定与温湿度阈值筛选测试（新增 21 项）
+
+新增 `cold_chain/tests/test_plate_dispatch.py`（21 项），全程 monkeypatch model / service 层，不连数据库；原有 1061 条基线全部通过（合计 1082 条）。覆盖：
+
+| 分类 | 覆盖点 |
+| --- | --- |
+| DTO | `DispatchDTO` 支持 `plate_no`（车牌号优先）与 `vehicle_id`（兼容旧调用），二者缺失 1001、旧 `vehicle_id=0` 仍 1001；`VehicleFilterDTO` 筛选参数归一化 |
+| 阈值筛选 | 无筛选返回全部空闲车辆；按批次生效阈值（车辆告警上限 ≤ 要求上限）筛选；手动阈值优先于批次阈值；仅温度维度筛选；批次三级阈值缺失 3003 降级不筛选；边界值判定 |
+| 车牌号绑定 | 按车牌解析本企业空闲车辆主键并占位、写入流转记录；车牌非本企业/非空闲 3015 且不占位；旧 `vehicle_id` 参数兼容 |
+| 接口与权限 | `GET /api/vehicles/available` 透传 `batch_id`/`temp_upper`/`humidity_upper`（三角色只读）；`POST /dispatch` 接受 `plate_no`；企业管理员 403/1003 |
+
+接口定义见 `docs/api.md` 第 5.25.1 / 5.25.2 节；设计说明见 `docs/详细设计说明书.md`。三态枚举、滞环告警、质检备注强制规则、权限基线与旧 `/outbound` 契约均未改动。
+
+## 18. 温湿度区间筛选口径修正与车辆温湿度调节申请测试（新增 23 项）
+
+新增 `cold_chain/tests/test_vehicle_adjustment.py`（23 项），并修正 `test_plate_dispatch.py` 筛选口径为区间包含匹配；全程 monkeypatch model / service 层，不连数据库；原有 1082 条基线全部通过（合计 1105 条）。覆盖：
+
+| 分类 | 覆盖点 |
+| --- | --- |
+| 区间包含匹配 | 车辆运行带 [hysteresis_lower, alarm_upper] × [humidity_lower, humidity_upper] ⊆ 货物要求区间才算适合（不过冷也不过热）；批次生效区间、手动区间优先、单侧边界、过冷/过热排除、边界相等、三级阈值缺失降级 |
+| 调节申请 DTO | 目标温湿度区间四值必填、可选批次与备注 |
+| 调节申请 service | 合法提交写入 adjusting 单、车辆不存在/非本企业 3007、重复调节中申请 3019、目标温度/湿度 L≥H 3003、完成调节事务更新车辆阈值并置 completed、申请单不存在/重复完成 3018 |
+| 调节中车辆守卫 | 空闲车辆查询 SQL 带 NOT EXISTS 守卫排除调节中车辆（既有测试桩零改动） |
+| 接口与权限 | 提交/完成白名单 operator/admin/owner（企业管理员与质检员 403/1003）、列表全员只读、错误码 3018/3019 |
+
+新增表 `t_vehicle_adjustment`、接口 98～100、错误码 3018/3019 见 `docs/api.md` 第 5.26 节、`docs/数据库设计文档.md`、`docs/error_spec.md`。三态枚举、滞环告警、质检备注强制规则、车辆 idle/transporting 流转与既有 /outbound 契约均未改动。

@@ -64,4 +64,4 @@
 - **异常口径**：统一抛 `common/exception.py` 中的 `BusinessError` 子类，错误码取自 `docs/error_spec.md`；越权由 `auth_service.check_permission` 写 `forbidden_access` 日志。
 - **参数化**：所有 SQL 经 `model/` 层参数化执行，service 不直接拼 SQL（AGENTS.md 约束 10）。
 - **文档同步**：规则/接口/字段变更同步 `docs/需求规格说明书.md`、`docs/概要设计说明书.md`、`docs/详细设计说明书.md`、`docs/test.md` 与 `skills/SKILL.md` 步骤 4。
-- **评审与基线**：按需加载 `review/code-review.md` L3 与 `review/security-review-checklist.md`；改动后必须跑 `python check_all.py`，当前基线 834 项 pytest 零回归。
+- **评审与基线**：按需加载 `review/code-review.md` L3 与 `review/security-review-checklist.md`；改动后必须跑 `python check_all.py`，当前基线 1119 项 pytest 零回归。

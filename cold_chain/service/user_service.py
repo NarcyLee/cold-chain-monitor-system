@@ -4,11 +4,14 @@
 角色取值非法（2006）由 DTO 与 error_spec 映射统一处理。
 """
 
+from common.constants import ROLE_ADMIN, ROLE_ENTERPRISE_ADMIN, ROLE_ENTERPRISE_OWNER
 from common.exception import (
     AccountExistsError,
     AccountNotFoundError,
+    ForbiddenError,
     RoleChangeForbiddenError,
 )
+from common.tenant import get_current_role
 from dto.account_dto import AccountCreateDTO, AccountUpdateDTO, PasswordResetDTO
 from model import user_model
 from service.auth_service import hash_password
@@ -18,6 +21,19 @@ from service.log_service import write_log
 def _plain(value):
     """枚举成员转原始取值，普通值原样返回，保证入库为字符串/数字。"""
     return getattr(value, "value", value)
+
+
+def _guard_tenant_admin_role(target_role):
+    """企业管理员/企业负责人不得通过账号管理新增或设置平台管理员角色。"""
+    if (
+        get_current_role()
+        in (
+            ROLE_ENTERPRISE_ADMIN,
+            ROLE_ENTERPRISE_OWNER,
+        )
+        and target_role == ROLE_ADMIN
+    ):
+        raise ForbiddenError("企业内角色无权创建或设置平台管理员账号")
 
 
 def _safe_user(row):
@@ -40,6 +56,7 @@ def list_users_total(filters):
 def create_user(data, operator):
     """新增账号并分配角色，密码经带盐哈希后入库。"""
     dto = AccountCreateDTO.from_dict(data)
+    _guard_tenant_admin_role(_plain(dto.role))
     if user_model.get_user_by_username(dto.username):
         raise AccountExistsError()
 
@@ -61,6 +78,13 @@ def update_user(user_id, data, operator):
     if not target:
         raise AccountNotFoundError()
     dto = AccountUpdateDTO.from_dict(data)
+    if "role" in dto.fields:
+        _guard_tenant_admin_role(_plain(dto.fields["role"]))
+    # 企业负责人账号不可被降级或禁用（企业内唯一最高权限角色）
+    if target.get("role") == ROLE_ENTERPRISE_OWNER and (
+        "role" in dto.fields or dto.fields.get("status") == 0
+    ):
+        raise ForbiddenError("企业负责人账号不可被降级或禁用")
     if "role" in dto.fields and target["username"] == operator:
         raise RoleChangeForbiddenError()
 

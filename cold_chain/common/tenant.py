@@ -15,6 +15,24 @@ from contextvars import ContextVar
 # 当前请求所属企业 ID；None 表示不限租户（历史老账号或未认证场景）
 _current_enterprise_id = ContextVar("current_enterprise_id", default=None)
 
+# 当前请求登录用户角色；None 表示未设置（兼容直接调用 service 的单元测试）
+_current_role = ContextVar("current_role", default=None)
+
+
+def get_current_role():
+    """返回当前请求登录用户角色；未设置时返回 None。"""
+    return _current_role.get()
+
+
+def set_current_role(role):
+    """设置当前请求登录用户角色（认证通过后调用）。"""
+    _current_role.set(role)
+
+
+def reset_current_role():
+    """清空当前请求角色上下文。"""
+    _current_role.set(None)
+
 
 def get_current_enterprise_id():
     """返回当前租户企业 ID；未设置或老账号返回 None。"""
@@ -27,8 +45,9 @@ def set_current_enterprise_id(enterprise_id):
 
 
 def reset_current_enterprise_id():
-    """清空当前租户上下文，请求结束或未认证场景调用。"""
+    """清空当前租户上下文（企业 ID 与角色），请求结束或未认证场景调用。"""
     _current_enterprise_id.set(None)
+    _current_role.set(None)
 
 
 def tenant_clause(alias=""):

@@ -6,6 +6,7 @@ from common.constants import ROLE_ADMIN
 from common.jwt_util import extract_token
 from common.paging import parse_paging
 from common.resp import page_result, success
+from common.tenant import set_current_role
 from service import auth_service, user_service
 
 account_bp = Blueprint("account", __name__, url_prefix="/api")
@@ -16,6 +17,8 @@ def _current_admin():
     payload = auth_service.check_permission(
         extract_token(request.headers.get("Authorization")), [ROLE_ADMIN]
     )
+    if payload.get("role"):
+        set_current_role(payload.get("role"))
     return payload["username"]
 
 

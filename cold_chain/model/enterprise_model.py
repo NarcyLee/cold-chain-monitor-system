@@ -4,7 +4,8 @@
 过期与一次性消耗的语义在 service 层处理）；全部参数化查询，禁止拼接。
 """
 
-from model.db import execute_query, execute_update
+from common.constants import ACCOUNT_SERIAL_COLUMNS
+from model.db import close_connection, execute_query, execute_update, get_connection
 
 
 def get_enterprise_by_name(name):
@@ -87,3 +88,43 @@ def consume_invite(invite_id, username):
         "consumed_by = %s WHERE id = %s AND consumed = 0",
         (username, invite_id),
     )
+
+
+def allocate_account_serial(enterprise_id, role_code):
+    """按角色原子分配企业成员账号流水号（各角色独立、只增不减、永久不回收）。
+
+    角色标识 ADM / OP / QC 分别对应 t_enterprise.adm_serial / op_serial /
+    qc_serial 三个独立计数列，各自从 0001 起算、互不占用；例如企业首个企业
+    管理员为 E<ID>_ADM_0001，首个仓库操作员仍为 E<ID>_OP_0001。事务内对
+    t_enterprise 当前行加行锁（SELECT ... FOR UPDATE）后递增对应列，保证并发
+    注册同一企业同一角色时不会拿到重复流水号。列名取自常量白名单映射，
+    不接受外部传入，杜绝 SQL 注入。
+
+    返回分配到的整数流水号（1 起）；企业不存在或角色标识非法时返回 None。
+    负责人账号自定义不占用任何角色流水号，禁用/角色互转/邀请码作废均不回收。
+    """
+    column = ACCOUNT_SERIAL_COLUMNS.get(role_code)
+    if not column:
+        return None
+    conn = get_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "SELECT %s FROM t_enterprise WHERE id = %%s FOR UPDATE" % column,
+                (enterprise_id,),
+            )
+            row = cursor.fetchone()
+            if not row:
+                return None
+            serial = int(row[column]) + 1
+            cursor.execute(
+                "UPDATE t_enterprise SET %s = %%s WHERE id = %%s" % column,
+                (serial, enterprise_id),
+            )
+        conn.commit()
+        return serial
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        close_connection(conn)

@@ -38,4 +38,4 @@
 - **错误码登记**：新增错误码须同步 `docs/error_spec.md` 表 1 与 `docs/api.md` 表 1，不得使用号段内预留码（error_spec.md 2.2）。
 - **命名规范**：模块/函数 `snake_case`、类 `PascalCase`、常量 `SNAKE_CASE`；公共常量集中在 `constants.py`，枚举在 `enums.py`（不重复书写字符串）。
 - **禁止事项**：禁止在公共层引用 `route`/`service`/`model`（避免循环依赖）；禁止硬编码 token 密钥与有效期；禁止把敏感凭据写入日志或响应体。
-- **评审与安全**：随代码改动按需加载 `review/code-review.md`（L1 规则）与 `review/security-review-checklist.md`（S-01～S-11）；提交前 `python check_all.py` 须 6/6 通过（当前基线 834 项 pytest）。
+- **评审与安全**：随代码改动按需加载 `review/code-review.md`（L1 规则）与 `review/security-review-checklist.md`（S-01～S-11）；提交前 `python check_all.py` 须 6/6 通过（当前基线 1119 项 pytest）。

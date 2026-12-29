@@ -2,7 +2,13 @@
 
 from flask import Blueprint, request
 
-from common.constants import ROLE_ADMIN, ROLE_INSPECTOR, ROLE_OPERATOR
+from common.constants import (
+    ROLE_ADMIN,
+    ROLE_ENTERPRISE_ADMIN,
+    ROLE_INSPECTOR,
+    ROLE_OPERATOR,
+)
+from common.exception import ForbiddenError
 from common.jwt_util import extract_token
 from common.paging import parse_paging
 from common.resp import page_result, success
@@ -12,10 +18,12 @@ transport_bp = Blueprint("transport", __name__, url_prefix="/api")
 
 
 def _current_operator():
-    """操作员或管理员可写，角色校验由 auth_service 完成。"""
+    """操作员/管理员/企业负责人可写；企业管理员仅可查看运输路线。"""
     payload = auth_service.check_permission(
         extract_token(request.headers.get("Authorization")), [ROLE_OPERATOR, ROLE_ADMIN]
     )
+    if payload.get("role") == ROLE_ENTERPRISE_ADMIN:
+        raise ForbiddenError("企业管理员仅可查看运输路线，不执行填写路线操作")
     return payload["username"]
 
 

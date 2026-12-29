@@ -6,13 +6,6 @@
         请输入企业名称与企业超级管理员生成的邀请码；企业名须与邀请码所属企业一致，注册成功后自动归属对应企业并分配邀请码指定角色。
       </view>
 
-      <view class="field-label">服务器地址</view>
-      <input
-        v-model="server_url"
-        class="field"
-        placeholder="如 http://192.168.1.100:5000"
-      />
-
       <view class="field-label">企业名称</view>
       <input
         v-model="form.enterprise_name"
@@ -23,10 +16,17 @@
 
       <view class="field-label">账号</view>
       <input
-        v-model="form.username"
         class="field"
-        maxlength="32"
-        placeholder="字母开头，3~32 位"
+        disabled
+        placeholder="注册成功后由系统自动生成（企业ID_角色标识_4位流水号）"
+      />
+
+      <view class="field-label">昵称（可选）</view>
+      <input
+        v-model="form.nickname"
+        class="field"
+        maxlength="64"
+        placeholder="允许重复，不填默认与自动账号一致"
       />
 
       <view class="field-label">密码</view>
@@ -70,13 +70,12 @@
 </template>
 
 <script>
-import { api, get_base_url, set_base_url } from "@/utils/request.js";
+import { api } from "@/utils/request.js";
 
 export default {
   data() {
     return {
-      server_url: "",
-      form: { enterprise_name: "", username: "", password: "", invite_code: "" },
+      form: { enterprise_name: "", nickname: "", password: "", invite_code: "" },
       error: "",
       loading: false,
       result: null,
@@ -88,11 +87,11 @@ export default {
       if (role === "inspector") {
         return "质检员账号可直接返回登录页登录本端。";
       }
-      return "仓库操作员账号请使用 Web 管理端登录。";
+      if (role === "operator") {
+        return "仓库操作员账号可返回登录页登录本端（与 Web 管理端功能一致）。";
+      }
+      return "企业管理员账号可返回登录页登录本端（与 Web 管理端功能一致）。";
     },
-  },
-  onLoad() {
-    this.server_url = get_base_url();
   },
   methods: {
     role_text(role) {
@@ -102,39 +101,36 @@ export default {
       if (role === "operator") {
         return "仓库操作员";
       }
+      if (role === "enterprise_admin") {
+        return "企业管理员";
+      }
       return role || "-";
     },
     async submit() {
       this.error = "";
       this.result = null;
       const enterprise_name = String(this.form.enterprise_name || "").trim();
-      const username = String(this.form.username || "").trim();
+      const nickname = String(this.form.nickname || "").trim();
       const password = String(this.form.password || "");
       const invite_code = String(this.form.invite_code || "").trim();
-      if (!enterprise_name || !username || !password || !invite_code) {
-        this.error = "企业名称、账号、密码与邀请码均为必填";
+      if (!enterprise_name || !password || !invite_code) {
+        this.error = "企业名称、密码与邀请码均为必填";
         return;
       }
       if (password.length < 8) {
         this.error = "密码长度不能小于 8 位";
         return;
       }
-      const base = set_base_url(this.server_url);
-      this.server_url = base;
-      if (!base || !/^https?:\/\/[^\s/]+/i.test(base)) {
-        this.error = "请填写正确的服务器地址，如 http://192.168.1.100:5000";
-        return;
-      }
       this.loading = true;
       try {
         const data = await api.post("/enterprise/employee-register", {
           enterprise_name,
-          username,
+          nickname,
           password,
           invite_code,
         });
         this.result = data;
-        this.form = { enterprise_name: "", username: "", password: "", invite_code: "" };
+        this.form = { enterprise_name: "", nickname: "", password: "", invite_code: "" };
         uni.showToast({ title: "员工注册成功", icon: "success" });
       } catch (err) {
         this.error = (err && err.message) || "员工注册失败";

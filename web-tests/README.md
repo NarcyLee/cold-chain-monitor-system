@@ -2,7 +2,7 @@
 
 ## 1. 模块职责
 
-`web-tests/` 使用 Node 内置 `node:test`（无需额外依赖）对纯前端工具与移动端工具函数做单元测试，共 **57 例**，可用 `npm run test:web` 运行。
+`web-tests/` 使用 Node 内置 `node:test`（无需额外依赖）对纯前端工具与移动端工具函数做单元测试，共 **67 例**，可用 `npm run test:web` 运行。
 
 ## 2. 目录内文件清单及作用
 
@@ -13,6 +13,8 @@
 | `offline-queue.test.js` | `uniapp/utils/offline-queue.js`：离线队列状态机（17 例） |
 | `offline-store.test.js` | `uniapp/utils/offline-store.js`：离线存储与补传调度（14 例） |
 | `photo.test.js` | `uniapp/utils/photo.js`：照片表单构造与 URL 拼装（5 例） |
+| `menu.test.js` | `uniapp/utils/menu.js`：菜单与 Web data-roles 角色过滤对齐（5 例） |
+| `request-guard.test.js` | `uniapp/utils/request-guard.js`：请求参数校验、4xx/5xx 分流、响应非空字段判断、超时熔断（5 例） |
 
 ## 3. 对外暴露的能力
 
@@ -29,5 +31,5 @@
 **加载时机**：新增/修改前端工具或移动端工具函数时加载本节。
 
 - **命名规范**：文件名 `<模块>.test.js`；测试函数 `test_*`；与 `web-tests` 工具源码一一对应。
-- **同步口径**：新增用例数须同步 `README.md`、`AGENTS.md`、`docs/test.md`（当前 57 例）。
+- **同步口径**：新增用例数须同步 `README.md`、`AGENTS.md`、`docs/test.md`（当前 67 例）。
 - **评审与基线**：按需加载 `review/code-review.md` L1；提交前 `python check_all.py` 6/6 与 `npm run test:web` 全通过。

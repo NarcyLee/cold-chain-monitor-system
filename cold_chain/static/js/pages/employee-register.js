@@ -1,7 +1,12 @@
-/** 员工注册页：企业名称 + 账号 + 密码 + 邀请码，企业名与邀请码所属企业一致且校验通过后归属对应企业与角色。 */
+/** 员工注册页：企业名称 + 密码 + 邀请码 + 可选昵称；账号由后端按企业ID+角色标识+4位流水号自动生成。 */
 (function (window) {
   "use strict";
 
+  var ROLE_TEXT = {
+    operator: "仓库操作员",
+    inspector: "质检员",
+    enterprise_admin: "企业管理员",
+  };
   var form = document.getElementById("employee-register-form");
   var error_box = document.getElementById("register-error");
   var result_box = document.getElementById("register-result");
@@ -19,12 +24,12 @@
 
     var payload = {
       enterprise_name: document.getElementById("staff-enterprise-name").value.trim(),
-      username: document.getElementById("staff-username").value.trim(),
+      nickname: document.getElementById("staff-nickname").value.trim(),
       password: document.getElementById("staff-password").value,
       invite_code: document.getElementById("invite-code").value.trim(),
     };
-    if (!payload.enterprise_name || !payload.username || !payload.password || !payload.invite_code) {
-      show_error("企业名称、账号、密码与邀请码均为必填");
+    if (!payload.enterprise_name || !payload.password || !payload.invite_code) {
+      show_error("企业名称、密码与邀请码均为必填");
       return;
     }
     if (payload.password.length < 8) {
@@ -37,8 +42,8 @@
       .then(function (data) {
         form.reset();
         result_box.textContent =
-          "注册成功！账号 " + (data.username || payload.username) +
-          " 已加入企业，角色：" + (data.role === "inspector" ? "质检员" : "仓库操作员") +
+          "注册成功！系统自动生成账号 " + (data.username || "-") +
+          " 已加入企业，角色：" + (ROLE_TEXT[data.role] || data.role) +
           "，请前往登录页登录。";
         result_box.classList.remove("d-none");
       })

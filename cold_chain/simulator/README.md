@@ -41,4 +41,4 @@
 - **可复现红线**：固定种子 `seed=20261201`、采样间隔 `5s`、起始时间固定；相同配置下生成结果一致（NFR-06）。
 - **复用规则**：告警判定必须调用 `monitor_service.evaluate_hysteresis`，不得在脚本内另写一套滞环判定。
 - **数据只读**：仅写入 `t_env_data`（`source='simulate'`），不修改其他业务表；写入失败记录并继续。
-- **评审与安全**：按需加载 `review/code-review.md` L3（BR-01/BR-05）；提交前 `python check_all.py` 6/6（当前基线 834 项 pytest）。
+- **评审与安全**：按需加载 `review/code-review.md` L3（BR-01/BR-05）；提交前 `python check_all.py` 6/6（当前基线 1119 项 pytest）。

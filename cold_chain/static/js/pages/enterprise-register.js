@@ -1,4 +1,4 @@
-/** 企业注册页：提交企业名称/联系人/联系电话，成功后展示自动生成的企业超级管理员初始凭据。 */
+/** 企业注册页：提交企业名称/联系人/联系电话与可选自定义负责人账号密码，成功后展示负责人初始凭据。 */
 (function (window) {
   "use strict";
 
@@ -31,6 +31,8 @@
       enterprise_name: document.getElementById("enterprise-name").value.trim(),
       contact_person: document.getElementById("contact-person").value.trim(),
       contact_phone: document.getElementById("contact-phone").value.trim(),
+      admin_username: document.getElementById("owner-username").value.trim(),
+      admin_password: document.getElementById("owner-password").value,
     };
     if (!payload.enterprise_name || !payload.contact_person || !payload.contact_phone) {
       show_error("企业名称、联系人、联系电话均为必填");

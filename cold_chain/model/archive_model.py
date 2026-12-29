@@ -4,6 +4,9 @@ from common.constants import (
     BATCH_STATUS_IN_TRANSIT,
     TRANSFER_INBOUND,
     TRANSFER_OUTBOUND,
+    VEHICLE_ADJUST_ADJUSTING,
+    VEHICLE_STATUS_IDLE,
+    VEHICLE_STATUS_TRANSPORTING,
 )
 from common.tenant import get_current_enterprise_id, tenant_clause, tenant_insert
 from model.db import execute_query, execute_update
@@ -62,9 +65,14 @@ def _paged(table, column, keyword, page, page_size, total_only=False):
             "SELECT COUNT(*) AS total FROM " + table + where, tuple(params)
         )
         return rows[0]["total"] if rows else 0
+    # 车辆列表额外返回 status（idle/transporting），供车辆档案页展示空闲/运输状态
+    if table == "t_cold_storage":
+        select_columns = COLD_COLUMNS
+    else:
+        select_columns = VEHICLE_COLUMNS + ("status",)
     sql = (
         "SELECT id, "
-        + ", ".join(COLD_COLUMNS if table == "t_cold_storage" else VEHICLE_COLUMNS)
+        + ", ".join(select_columns)
         + " FROM "
         + table
         + where
@@ -140,6 +148,16 @@ def get_vehicle_by_plate(plate_no):
     return rows[0] if rows else None
 
 
+def get_vehicle_by_plate_in_tenant(plate_no):
+    """按车牌查询本企业车辆档案；租户上下文非空时自动过滤，跨企业返回 None。"""
+    clause, extra = tenant_clause()
+    rows = execute_query(
+        "SELECT * FROM t_vehicle WHERE plate_no = %s" + clause,
+        tuple([plate_no] + extra),
+    )
+    return rows[0] if rows else None
+
+
 def list_vehicles(filters, page, page_size):
     """分页查询冷链车辆档案。"""
     keyword = filters.get("plate_no") if filters else None
@@ -166,6 +184,102 @@ def insert_vehicle(data):
 def update_vehicle(vehicle_id, fields):
     """修改冷链车辆档案。"""
     return _dynamic_update("t_vehicle", vehicle_id, fields, VEHICLE_COLUMNS)
+
+
+# ---------------- 车辆状态（批次流转流水线） ----------------
+
+
+# 调节中的车辆不可出库：以 NOT EXISTS 排除存在 adjusting 调节单的车辆
+_ADJUSTING_GUARD = (
+    " AND NOT EXISTS (SELECT 1 FROM t_vehicle_adjustment a "
+    "WHERE a.vehicle_id = t_vehicle.id AND a.status = %s "
+    "AND a.enterprise_id <=> t_vehicle.enterprise_id)"
+)
+
+
+def list_idle_vehicles():
+    """查询本企业空闲车辆，供出库调度下拉与温湿度区间筛选；租户上下文非空时自动过滤。
+
+    一并返回温湿度阈值四字段供区间匹配；排除存在调节中申请单的车辆
+    （车辆温湿度调节完成前不可出库绑定）。
+    """
+    clause, extra = tenant_clause()
+    rows = execute_query(
+        "SELECT id, plate_no, carrier, vehicle_type, status, "
+        "alarm_upper, hysteresis_lower, humidity_upper, humidity_lower "
+        "FROM t_vehicle WHERE status = %s" + clause + _ADJUSTING_GUARD + " ORDER BY id",
+        tuple([VEHICLE_STATUS_IDLE] + extra + [VEHICLE_ADJUST_ADJUSTING]),
+    )
+    return rows
+
+
+def get_idle_vehicle_by_plate(plate_no):
+    """按车牌查询本企业空闲车辆（含温湿度阈值）；非空闲、调节中或不属于本企业返回 None。"""
+    clause, extra = tenant_clause()
+    rows = execute_query(
+        "SELECT id, plate_no, carrier, vehicle_type, status, "
+        "alarm_upper, hysteresis_lower, humidity_upper, humidity_lower "
+        "FROM t_vehicle WHERE plate_no = %s AND status = %s"
+        + clause
+        + _ADJUSTING_GUARD,
+        tuple([plate_no, VEHICLE_STATUS_IDLE] + extra + [VEHICLE_ADJUST_ADJUSTING]),
+    )
+    return rows[0] if rows else None
+
+
+def get_idle_vehicle_by_id(vehicle_id):
+    """按主键查询本企业空闲车辆；非空闲或不属于本企业返回 None。"""
+    clause, extra = tenant_clause()
+    rows = execute_query(
+        "SELECT id, plate_no, carrier, vehicle_type, status FROM t_vehicle "
+        "WHERE id = %s AND status = %s" + clause,
+        tuple([vehicle_id, VEHICLE_STATUS_IDLE] + extra),
+    )
+    return rows[0] if rows else None
+
+
+def set_vehicle_status(vehicle_id, status):
+    """原子更新车辆状态（idle/transporting）；租户上下文非空时限定本企业。"""
+    clause, extra = tenant_clause()
+    return execute_update(
+        "UPDATE t_vehicle SET status = %s WHERE id = %s" + clause,
+        tuple([status, vehicle_id] + extra),
+    )
+
+
+def assign_vehicle(vehicle_id):
+    """分配车辆：置为 transporting，仅当目前空闲时才更新，返回受影响行数。"""
+    clause, extra = tenant_clause()
+    return execute_update(
+        "UPDATE t_vehicle SET status = %s WHERE id = %s AND status = %s" + clause,
+        tuple([VEHICLE_STATUS_TRANSPORTING, vehicle_id, VEHICLE_STATUS_IDLE] + extra),
+    )
+
+
+def release_vehicle(vehicle_id):
+    """签收完成释放车辆：置为 idle，仅当目前运输中时才更新，返回受影响行数。"""
+    clause, extra = tenant_clause()
+    return execute_update(
+        "UPDATE t_vehicle SET status = %s WHERE id = %s AND status = %s" + clause,
+        tuple([VEHICLE_STATUS_IDLE, vehicle_id, VEHICLE_STATUS_TRANSPORTING] + extra),
+    )
+
+
+def vehicle_has_in_transit_batch(vehicle_id):
+    """判断车辆是否仍绑定某个在运批次（t_transfer_record 有该车辆且批次 in_transit）。
+
+    作为"同一车辆同一时间只能绑定一个在运批次"的兜底校验，防止状态不同步时
+    重复分配；租户上下文非空时限定本企业。
+    """
+    clause, extra = tenant_clause("tr")
+    rows = execute_query(
+        "SELECT tr.id FROM t_transfer_record tr "
+        "JOIN t_batch b ON b.batch_no = tr.batch_no "
+        "WHERE tr.vehicle_id = %s AND tr.operation_type = %s "
+        "AND b.status = %s" + clause + " LIMIT 1",
+        tuple([vehicle_id, TRANSFER_OUTBOUND, BATCH_STATUS_IN_TRANSIT] + extra),
+    )
+    return bool(rows)
 
 
 # ---------------- 阈值来源 ----------------

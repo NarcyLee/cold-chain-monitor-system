@@ -24,6 +24,9 @@ from model import enterprise_model, user_model
 from service import sms_service
 from service.log_service import write_log
 
+# 头像静态路由前缀（与 route/profile_bp.py 的 /uploads/avatars/<filename> 对齐）
+_AVATAR_URL_DIR = "uploads/avatars"
+
 
 def _resolve_avatar_dir():
     """解析头像落盘目录绝对路径。"""
@@ -57,10 +60,16 @@ def validate_avatar_file(file_storage):
 
 
 def _avatar_url(avatar_path):
-    """头像相对路径转为可访问 URL；未设置返回 None（前端用默认头像）。"""
+    """头像路径转为可访问 URL；未设置返回 None（前端用默认头像）。
+
+    统一输出 /uploads/avatars/<文件名>：数据库可能存相对路径，也可能因
+    avatar_dir 配置为绝对路径而写入历史绝对路径，只取末尾文件名与固定
+    静态路由（/uploads/avatars/<filename>）对齐，避免生成 /D:/... 这类 404 地址。
+    """
     if not avatar_path:
         return None
-    return "/" + str(avatar_path).replace("\\", "/").lstrip("/")
+    filename = Path(str(avatar_path).replace("\\", "/")).name
+    return "/" + _AVATAR_URL_DIR + "/" + filename
 
 
 def get_profile(user_id):
@@ -136,9 +145,8 @@ def upload_avatar(user_id, file_storage):
     target_dir = _resolve_avatar_dir()
     target_dir.mkdir(parents=True, exist_ok=True)
     file_storage.save(str(target_dir / safe_name))
-    relative_path = str(Path(get_avatar_config()["avatar_dir"]) / safe_name).replace(
-        "\\", "/"
-    )
+    # 入库固定为 URL 相对路径，不拼接配置目录（avatar_dir 可能配成绝对路径）
+    relative_path = _AVATAR_URL_DIR + "/" + safe_name
     user_model.update_user(user_id, {"avatar": relative_path})
     write_log(user["username"], "upload_avatar", safe_name, "")
     return get_profile(user_id)

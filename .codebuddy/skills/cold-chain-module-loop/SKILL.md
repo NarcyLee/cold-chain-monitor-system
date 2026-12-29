@@ -10,7 +10,7 @@ agent_created: true
 面向中小生鲜企业的冷链两段溯源监测系统（Flask + MySQL + Bootstrap + ECharts）。
 
 ## 触发场景
-用户要求新增模块/功能时。本项目当前主线：模块2 看板（已完成）→ 模块3 质检报告 PDF 导出 → 页面美化。
+用户要求新增模块/功能时。当前项目基线（23 蓝图 / 100 接口 / 22 表 / 24 页面、1119 项 pytest，Web + Windows 桌面端 + Android 移动端三端交付）以根目录 `AGENTS.md` 为准，按 DB→model→dto→service→bp→单测→Web→文档同步→质量门禁逐层闭环。
 
 ## 硬性约束（每次都要核对）
 1. 不碰三态枚举 new/in_storage/in_transit，不新增流转业务，除非用户明确授权。

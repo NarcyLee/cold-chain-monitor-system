@@ -6,10 +6,12 @@
     release/windows/ColdTrace.exe（单文件，双击启动）
 
 说明：仅新增打包入口脚本与资源收集，不改动 cold_chain 内业务代码；
-templates/static/db 作为只读资源打进 exe，config/上传/日志写入 exe 同目录。
+templates/static/db 作为只读资源打进 exe，config/上传/日志写入 exe 同目录；
+exe 图标 desktop/ColdTrace.ico 由 APK 启动图标（ic_launcher.png）转换而来，与安卓端一致。
 FR-24 新增的 dto/sms_auth_dto、model/sms_code_model、service/sms_service
-与 P23/P24 页面随 --paths / --add-data 整目录收集；以下显式 hidden-import
-为加固，避免 PyInstaller 静态分析漏收新增分层模块。
+与 P23/P24 页面随 --paths / --add-data 整目录收集；批次流转流水线与车辆
+温湿度调节（dispatch / vehicle_adjustment）分层模块同样计入加固清单；以下
+显式 hidden-import 为加固，避免 PyInstaller 静态分析漏收新增分层模块。
 """
 
 import os
@@ -52,6 +54,8 @@ def main():
         "--noconsole",
         "--name",
         "ColdTrace",
+        "--icon",
+        str(DESKTOP / "ColdTrace.ico"),
         "--paths",
         str(COLD_CHAIN),
         "--collect-data",
@@ -75,6 +79,30 @@ def main():
         "model.sms_code_model",
         "--hidden-import",
         "service.sms_service",
+        # 批次流转流水线与车辆温湿度调节分层模块显式收集加固
+        "--hidden-import",
+        "dto.dispatch_dto",
+        "--hidden-import",
+        "dto.vehicle_adjustment_dto",
+        "--hidden-import",
+        "model.vehicle_adjustment_model",
+        "--hidden-import",
+        "service.dispatch_service",
+        "--hidden-import",
+        "service.vehicle_adjustment_service",
+        "--hidden-import",
+        "route.dispatch_bp",
+        "--hidden-import",
+        "route.vehicle_adjustment_bp",
+        # 设备维保工单（FR-22，申请 + 审核合一）分层模块显式收集加固
+        "--hidden-import",
+        "dto.maintenance_order_dto",
+        "--hidden-import",
+        "model.maintenance_order_model",
+        "--hidden-import",
+        "service.maintenance_service",
+        "--hidden-import",
+        "route.maintenance_bp",
         "--collect-data",
         "webview",
         "--collect-binaries",

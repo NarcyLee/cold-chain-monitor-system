@@ -21,6 +21,7 @@ from route import (
     batch_bp,
     config_bp,
     dict_bp,
+    dispatch_bp,
     enterprise_bp,
     equipment_bp,
     log_bp,
@@ -35,6 +36,7 @@ from route import (
     stat_bp,
     threshold_bp,
     transport_bp,
+    vehicle_adjustment_bp,
 )
 
 
@@ -90,6 +92,9 @@ def create_app():
     app.register_blueprint(config_bp.config_bp)
     # API 网关管理接口（新增只读模块，不改动现有业务接口）
     app.register_blueprint(gateway_bp)
+    # 批次流转流水线（空闲车辆/出库调度/签收/溯源流水线，新增接口 94～97）
+    app.register_blueprint(dispatch_bp.dispatch_bp)
+    app.register_blueprint(vehicle_adjustment_bp.vehicle_adjustment_bp)
     app.register_blueprint(page_bp.page_bp)
 
     # 注册 Prometheus 指标钩子（先于网关注册，确保请求起点被记录；fail-open）

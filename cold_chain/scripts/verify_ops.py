@@ -9,7 +9,7 @@ import argparse
 from config.config import validate_config
 from model.db import execute_query
 
-# 数据库设计文档表 2 定义的 11 张表
+# 数据库设计文档表 2 定义的 22 张表
 EXPECTED_TABLES = (
     "t_user",
     "t_operation_log",

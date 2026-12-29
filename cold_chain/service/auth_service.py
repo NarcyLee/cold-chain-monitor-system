@@ -6,6 +6,7 @@ from common.constants import (
     MUST_CHANGE_YES,
     ROLE_ADMIN,
     ROLE_ENTERPRISE_ADMIN,
+    ROLE_ENTERPRISE_OWNER,
     SMS_SCENE_LOGIN,
     SMS_SCENE_RESET_PASSWORD,
     STATUS_USER_ENABLED,
@@ -23,7 +24,11 @@ from common.exception import (
 )
 from common.jwt_util import generate_token, revoke_token
 from common.jwt_util import verify_token as _verify_token
-from common.tenant import reset_current_enterprise_id, set_current_enterprise_id
+from common.tenant import (
+    reset_current_enterprise_id,
+    set_current_enterprise_id,
+    set_current_role,
+)
 from dto.auth_dto import LoginDTO
 from dto.sms_auth_dto import ForceChangeDTO, PasswordResetBySmsDTO, SmsLoginDTO
 from model import user_model
@@ -169,9 +174,12 @@ def check_permission(token, allow_roles, allow_must_change=False):
     if isinstance(allow_roles, str):
         allow_roles = [allow_roles]
     role = payload.get("role")
-    # 企业超级管理员在本企业范围内拥有管理员级业务权限（租户过滤由上下文自动生效）
-    role_allowed = role in allow_roles or (
-        role == ROLE_ENTERPRISE_ADMIN and ROLE_ADMIN in allow_roles
+    # 企业负责人拥有本企业全部权限，可执行全部冷链业务操作；企业管理员在
+    # 本企业范围内继承管理员级业务权限（租户过滤由上下文自动生效）
+    role_allowed = (
+        role == ROLE_ENTERPRISE_OWNER
+        or role in allow_roles
+        or (role == ROLE_ENTERPRISE_ADMIN and ROLE_ADMIN in allow_roles)
     )
     if not role_allowed:
         write_log(
@@ -180,4 +188,5 @@ def check_permission(token, allow_roles, allow_must_change=False):
         raise ForbiddenError()
     # 认证通过后设置当前租户上下文：企业用户按企业过滤，老账号为空保持全量兼容
     set_current_enterprise_id(user.get("enterprise_id"))
+    set_current_role(role)
     return payload

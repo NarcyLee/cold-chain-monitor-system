@@ -5,6 +5,7 @@ from flask import Blueprint, request
 from common.constants import (
     ROLE_ADMIN,
     ROLE_ENTERPRISE_ADMIN,
+    ROLE_ENTERPRISE_OWNER,
     ROLE_INSPECTOR,
     ROLE_OPERATOR,
 )
@@ -82,7 +83,13 @@ def force_change():
     """企业负责人首次登录强制修改账号名与密码（must_change=1，否则 9208）。"""
     payload = auth_service.check_permission(
         extract_token(request.headers.get("Authorization")),
-        [ROLE_ADMIN, ROLE_OPERATOR, ROLE_INSPECTOR, ROLE_ENTERPRISE_ADMIN],
+        [
+            ROLE_ADMIN,
+            ROLE_OPERATOR,
+            ROLE_INSPECTOR,
+            ROLE_ENTERPRISE_ADMIN,
+            ROLE_ENTERPRISE_OWNER,
+        ],
         allow_must_change=True,
     )
     data = request.get_json() or {}

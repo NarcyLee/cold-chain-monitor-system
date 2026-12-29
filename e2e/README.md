@@ -31,4 +31,4 @@
 
 - **命名与结构**：使用 `.mjs` 模块；用例 `*.spec.mjs`；mock 场景与真实接口路径一一对应。
 - **禁止事项**：不得在 E2E 中启动真实 Flask 服务、不得依赖外网、不得修改业务代码以迁就测试。
-- **评审与基线**：按需加载 `review/code-review.md` L1；提交前 `python check_all.py` 6/6（基线 3 项 E2E、57 项前端单测、834 项 pytest）。
+- **评审与基线**：按需加载 `review/code-review.md` L1；提交前 `python check_all.py` 6/6（基线 3 项 E2E、67 项前端单测、1119 项 pytest）。

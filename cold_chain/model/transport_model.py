@@ -110,3 +110,27 @@ def update_route_status(route_id, status):
         "UPDATE t_transport_route SET status = %s WHERE id = %s" + clause,
         tuple([status, route_id] + extra),
     )
+
+
+def list_routes_by_batch(batch_no):
+    """按批次查询全部运输路线（流转流水线展示，含签收信息，按创建倒序）。"""
+    clause, extra = tenant_clause()
+    rows = execute_query(
+        "SELECT "
+        + _COLUMNS
+        + ", signed_at, signed_by FROM t_transport_route WHERE batch_no = %s"
+        + clause
+        + " ORDER BY id DESC",
+        tuple([batch_no] + extra),
+    )
+    return rows
+
+
+def complete_route(route_id, signed_by):
+    """签收完成：路线置为 completed 并写入签收人与签收时间。"""
+    clause, extra = tenant_clause()
+    return execute_update(
+        "UPDATE t_transport_route SET status = 'completed', signed_by = %s, "
+        "signed_at = NOW() WHERE id = %s" + clause,
+        tuple([signed_by, route_id] + extra),
+    )

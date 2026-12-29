@@ -3,6 +3,12 @@
   "use strict";
 
   var App = window.App;
+  var user = window.session.get_user();
+  // 车辆/冷库档案维护：企业负责人、企业管理员、系统管理员可编辑；操作员/质检员只读
+  var can_edit =
+    user.role === "admin" ||
+    user.role === "enterprise_admin" ||
+    user.role === "enterprise_owner";
   var PAGE_SIZE = 10;
   var cold = { page: 1, edit_id: null, cache: [] };
   var vehicle = { page: 1, edit_id: null, cache: [] };
@@ -81,13 +87,15 @@
     }
     body.innerHTML = rows
       .map(function (r) {
+        var action = can_edit
+          ? '<button class="btn btn-sm btn-outline-primary" data-cold-edit="' + r.id + '">编辑</button>'
+          : "-";
         return (
           "<tr><td>" + App.escape_html(r.code) + "</td><td>" + App.escape_html(r.name) +
           "</td><td>" + App.escape_html(r.category) + "</td><td>" + App.escape_html(r.alarm_upper) +
           "</td><td>" + App.escape_html(r.hysteresis_lower) + "</td><td>" +
           App.escape_html(r.humidity_upper) + "</td><td>" + App.escape_html(r.humidity_lower) +
-          '</td><td class="text-end"><button class="btn btn-sm btn-outline-primary" data-cold-edit="' +
-          r.id + '">编辑</button></td></tr>'
+          '</td><td class="text-end">' + action + "</td></tr>"
         );
       })
       .join("");
@@ -118,19 +126,22 @@
   function render_vehicle(rows) {
     var body = document.getElementById("vehicle-body");
     if (!rows.length) {
-      body.innerHTML = '<tr><td colspan="8" class="empty-hint">暂无数据</td></tr>';
+      body.innerHTML = '<tr><td colspan="9" class="empty-hint">暂无数据</td></tr>';
       return;
     }
     body.innerHTML = rows
       .map(function (r) {
+        var action = can_edit
+          ? '<button class="btn btn-sm btn-outline-primary" data-vehicle-edit="' + r.id + '">编辑</button>'
+          : "-";
         return (
           "<tr><td>" + App.escape_html(r.plate_no) + "</td><td>" + App.escape_html(r.carrier) +
           "</td><td>" + App.escape_html(r.vehicle_type) + "</td><td>" +
           App.escape_html(r.alarm_upper) + "</td><td>" + App.escape_html(r.hysteresis_lower) +
           "</td><td>" + App.escape_html(r.humidity_upper) + "</td><td>" +
-          App.escape_html(r.humidity_lower) +
-          '</td><td class="text-end"><button class="btn btn-sm btn-outline-primary" data-vehicle-edit="' +
-          r.id + '">编辑</button></td></tr>'
+          App.escape_html(r.humidity_lower) + "</td><td>" +
+          App.status_badge(r.status, "vehicle") +
+          '</td><td class="text-end">' + action + "</td></tr>"
         );
       })
       .join("");
@@ -299,6 +310,11 @@
       load_vehicle();
     }
   });
+
+  if (!can_edit) {
+    document.getElementById("cold-create-btn").classList.add("d-none");
+    document.getElementById("vehicle-create-btn").classList.add("d-none");
+  }
 
   load_cold();
 })(window);

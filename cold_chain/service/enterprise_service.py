@@ -13,20 +13,34 @@
 import datetime
 import secrets
 
-from common.constants import MUST_CHANGE_YES, ROLE_ENTERPRISE_ADMIN, STATUS_USER_ENABLED
+from common.constants import (
+    ACCOUNT_ROLE_CODES,
+    ACCOUNT_SERIAL_DIGITS,
+    ACCOUNT_SERIAL_MAX,
+    INVITE_TARGET_ROLES,
+    MUST_CHANGE_YES,
+    OWNER_INVITE_TARGET_ROLES,
+    ROLE_ENTERPRISE_ADMIN,
+    ROLE_ENTERPRISE_OWNER,
+    ROLE_INSPECTOR,
+    ROLE_OPERATOR,
+    STATUS_USER_ENABLED,
+)
 from common.exception import (
     AccountExistsError,
+    AccountSerialExhaustedError,
     EnterpriseMemberNotFoundError,
     EnterpriseNameExistsError,
     EnterpriseNameMismatchError,
     EnterpriseNotBoundError,
     EnterpriseNotFoundError,
+    ForbiddenError,
     InviteCodeExpiredError,
     InviteCodeInvalidError,
     InviteCodeUsedError,
     RoleChangeForbiddenError,
 )
-from common.tenant import get_current_enterprise_id
+from common.tenant import get_current_enterprise_id, get_current_role
 from dto.account_dto import PasswordResetDTO
 from dto.enterprise_dto import (
     EmployeeRegisterDTO,
@@ -65,7 +79,10 @@ def _generate_invite_code():
 
 
 def _generate_admin_username(enterprise_id):
-    """自动生成企业超级管理员账号：ent<企业ID>admin，冲突时追加序号。"""
+    """自动生成企业超级管理员账号：ent<企业ID>admin，冲突时追加序号。
+
+    仅作企业注册未自定义负责人账号时的兼容兜底，不占用成员账号流水号。
+    """
     base = "ent%dadmin" % enterprise_id
     candidate = base
     suffix = 1
@@ -73,6 +90,46 @@ def _generate_admin_username(enterprise_id):
         suffix += 1
         candidate = "%s%d" % (base, suffix)
     return candidate
+
+
+def _build_member_username(enterprise_id, role, serial):
+    """按约定拼接成员自动账号：E<企业ID>_<角色标识>_<4位流水号>。
+
+    例：企业 7 的首位企业管理员为 E7_ADM_0001，首位仓库操作员为 E7_OP_0001，
+    首位质检员为 E7_QC_0001；ADM / OP / QC 流水号按角色各自独立从 0001 起算。
+    仅含字母、数字、下划线且字母开头，符合账号格式规则。
+    """
+    role_code = ACCOUNT_ROLE_CODES.get(role)
+    if not role_code:
+        raise InviteCodeInvalidError()
+    return "E%d_%s_%0*d" % (
+        enterprise_id,
+        role_code,
+        ACCOUNT_SERIAL_DIGITS,
+        serial,
+    )
+
+
+def _allocate_member_username(enterprise_id, role):
+    """按角色分配独立流水号并生成成员账号，账号已被占用时继续取下一号。
+
+    流水号由数据库按角色列原子递增（各角色独立从 0001 起、只增不减、不回收）；
+    若生成账号与历史自定义账号偶发重名，则继续消耗该角色下一号重试（已消耗的
+    号同样不回收），上限 4 位 9999。
+    """
+    role_code = ACCOUNT_ROLE_CODES.get(role)
+    if not role_code:
+        raise InviteCodeInvalidError()
+    for _ in range(20):
+        serial = enterprise_model.allocate_account_serial(enterprise_id, role_code)
+        if serial is None:
+            raise EnterpriseNotFoundError()
+        if serial > ACCOUNT_SERIAL_MAX:
+            raise AccountSerialExhaustedError()
+        candidate = _build_member_username(enterprise_id, role, serial)
+        if not user_model.get_user_by_username(candidate):
+            return candidate
+    raise AccountExistsError()
 
 
 def register_enterprise(data):
@@ -106,7 +163,7 @@ def register_enterprise(data):
         {
             "username": admin_username,
             "password_hash": hash_password(admin_password),
-            "role": ROLE_ENTERPRISE_ADMIN,
+            "role": ROLE_ENTERPRISE_OWNER,
             "status": STATUS_USER_ENABLED,
             "enterprise_id": enterprise_id,
             "nickname": dto.contact_person,
@@ -130,9 +187,23 @@ def _require_bound_enterprise():
 
 
 def create_invite(data, operator):
-    """企业超级管理员生成邀请码：选择目标角色与有效期，返回邀请码记录。"""
+    """生成邀请码：选择目标角色与有效期，按当前登录人角色强制校验目标角色范围。
+
+    企业负责人可生成企业管理员/仓库操作员/质检员邀请码；企业管理员仅可生成
+    仓库操作员/质检员邀请码（后端二次强制校验，前端隐藏不作为权限依据）。
+    """
     enterprise_id = _require_bound_enterprise()
     dto = InviteCreateDTO.from_dict(data)
+    caller_role = get_current_role()
+    if caller_role in (ROLE_OPERATOR, ROLE_INSPECTOR):
+        raise ForbiddenError("当前角色无权生成邀请码")
+    allowed_roles = (
+        OWNER_INVITE_TARGET_ROLES
+        if caller_role == ROLE_ENTERPRISE_OWNER
+        else INVITE_TARGET_ROLES
+    )
+    if dto.target_role not in allowed_roles:
+        raise ForbiddenError("当前角色无权生成该目标角色的邀请码")
     expires_at = datetime.datetime.now() + datetime.timedelta(hours=dto.expires_hours)
     record = {
         "enterprise_id": enterprise_id,
@@ -168,14 +239,19 @@ def get_enterprise_info():
 
 
 def register_employee(data):
-    """员工注册：企业名称与邀请码所属企业一致性校验（9111）+ 邀请码校验 → 建账号。
+    """员工邀请注册：校验企业与邀请码 → 自动生成账号 → 消耗邀请码 → 建账号。
 
-    邀请码一次性消耗：先校验企业名称与邀请码有效性、账号唯一，再原子消耗邀请码，
-    最后创建账号归属企业。企业名称须与邀请码所属企业一致，防止错填或冒用。
+    账号由后端按「E<企业ID>_<角色标识>_<4位流水号>」自动生成（ADM / OP / QC
+    按角色独立从 0001 起、只增不减、永久不回收）；昵称可选且允许重复（未填默认同自动账号），不校验昵称唯一。
+    邀请码一次性消耗：先校验企业名称与邀请码有效性，再分配流水号并原子消耗邀请码，
+    最后创建归属企业、目标角色的账号。企业名称须与邀请码所属企业一致，防止错填或冒用。
     """
     dto = EmployeeRegisterDTO.from_dict(data)
     invite = enterprise_model.get_invite_by_code(dto.invite_code)
     if not invite:
+        raise InviteCodeInvalidError()
+    if invite.get("target_role") == ROLE_ENTERPRISE_OWNER:
+        # 企业负责人仅能由企业注册自动生成且全企业唯一，禁止通过邀请码创建
         raise InviteCodeInvalidError()
     if invite.get("consumed"):
         raise InviteCodeUsedError()
@@ -187,25 +263,25 @@ def register_employee(data):
         raise EnterpriseNotFoundError()
     if str(dto.enterprise_name).strip() != str(enterprise.get("name") or "").strip():
         raise EnterpriseNameMismatchError()
-    if user_model.get_user_by_username(dto.username):
-        raise AccountExistsError()
 
-    consumed = enterprise_model.consume_invite(invite["id"], dto.username)
+    username = _allocate_member_username(invite["enterprise_id"], invite["target_role"])
+
+    consumed = enterprise_model.consume_invite(invite["id"], username)
     if consumed == 0:
         raise InviteCodeUsedError()
 
     user_model.insert_user(
         {
-            "username": dto.username,
+            "username": username,
             "password_hash": hash_password(dto.password),
             "role": invite["target_role"],
             "status": STATUS_USER_ENABLED,
             "enterprise_id": invite["enterprise_id"],
-            "nickname": dto.username,
+            "nickname": dto.nickname or username,
         }
     )
-    write_log(dto.username, "employee_register", dto.invite_code, "")
-    return _safe_user(user_model.get_user_by_username(dto.username))
+    write_log(username, "employee_register", dto.invite_code, "")
+    return _safe_user(user_model.get_user_by_username(username))
 
 
 def list_members(filters, page, page_size):
@@ -221,7 +297,15 @@ def list_members_total(filters):
 
 
 def update_member(user_id, data, operator):
-    """企业超级管理员修改本企业成员启停或角色；禁止修改自身角色（2005）。"""
+    """修改本企业成员启停或角色，按操作人角色强制校验管理范围。
+
+    规则：
+    1. 禁止修改自身角色（2005）；
+    2. 企业负责人账号不可被降级或禁用；
+    3. 企业管理员仅可启用/禁用、操作员与质检员之间互转角色，不可修改企业
+       负责人、其他企业管理员；
+    4. 企业负责人可启用/禁用全部成员，但角色修改仅支持操作员/质检员互转。
+    """
     _require_bound_enterprise()
     target = user_model.get_user_by_id(user_id)
     if not target:
@@ -229,18 +313,43 @@ def update_member(user_id, data, operator):
     dto = MemberUpdateDTO.from_dict(data)
     if "role" in dto.fields and target["username"] == operator:
         raise RoleChangeForbiddenError()
+
+    caller_role = get_current_role() or ROLE_ENTERPRISE_ADMIN
+    target_role = target.get("role")
+    if target_role == ROLE_ENTERPRISE_OWNER:
+        if "role" in dto.fields:
+            raise ForbiddenError("企业负责人账号不可被降级")
+        if dto.fields.get("status") == 0:
+            raise ForbiddenError("企业负责人账号不可被禁用")
+    if caller_role == ROLE_ENTERPRISE_ADMIN and target_role not in (
+        ROLE_OPERATOR,
+        ROLE_INSPECTOR,
+    ):
+        raise ForbiddenError("企业管理员仅可管理仓库操作员与质检员")
+    if "role" in dto.fields and target_role not in (ROLE_OPERATOR, ROLE_INSPECTOR):
+        raise ForbiddenError("仅支持仓库操作员与质检员之间进行角色互转")
+
     user_model.update_user(user_id, dict(dto.fields))
     write_log(operator, "update_enterprise_member", "id=%d" % user_id, "")
     return _safe_user(user_model.get_user_by_id(user_id))
 
 
 def reset_member_password(user_id, data, operator):
-    """企业超级管理员重置本企业成员密码。"""
+    """重置本企业成员密码，企业管理员仅可重置操作员、质检员密码。"""
     _require_bound_enterprise()
     dto = PasswordResetDTO.from_dict(data)
     target = user_model.get_user_by_id(user_id)
     if not target:
         raise EnterpriseMemberNotFoundError()
+    caller_role = get_current_role() or ROLE_ENTERPRISE_ADMIN
+    target_role = target.get("role")
+    if target_role == ROLE_ENTERPRISE_OWNER:
+        raise ForbiddenError("企业负责人账号密码不可通过成员管理重置")
+    if caller_role == ROLE_ENTERPRISE_ADMIN and target_role not in (
+        ROLE_OPERATOR,
+        ROLE_INSPECTOR,
+    ):
+        raise ForbiddenError("企业管理员仅可管理仓库操作员与质检员")
     user_model.update_user(user_id, {"password_hash": hash_password(dto.new_password)})
     write_log(operator, "reset_enterprise_member_password", "id=%d" % user_id, "")
     return {"id": user_id, "username": target["username"]}

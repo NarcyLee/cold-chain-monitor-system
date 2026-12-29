@@ -8,13 +8,13 @@
 
 | 文件 | 作用 |
 | --- | --- |
-| `verify_ops.py` | 运维校验：检查配置、18 张表结构、账号/冷库/车辆等种子数据，输出校验报告 |
+| `verify_ops.py` | 运维校验：检查配置、22 张表结构、账号/冷库/车辆等种子数据，输出校验报告 |
 | `batch_simulate.py` | 批量仿真补充：按需生成时序温湿度数据，复用滞环判定链路 |
 | `audit_helper.py` | 审计辅助：只读导出/统计操作日志，供答辩与排查使用 |
 
 ## 3. 对外暴露的能力
 
-- 命令行按需执行，运行完即退出；不注册业务蓝图、不改 77 个接口。
+- 命令行按需执行，运行完即退出；不注册业务蓝图、不改 100 个接口。
 
 ## 4. 关键约束与核心规则
 
@@ -28,4 +28,4 @@
 
 - **分层复用**：脚本复用 `model/` 与 `service/` 已有能力，不复制业务规则实现。
 - **命名与注释**：文件与函数 `snake_case`、中文注释；入口保护 `if __name__ == "__main__"`。
-- **评审与安全**：按需加载 `review/code-review.md` L1 与 `review/security-review-checklist.md` S-11（配置与密钥）；提交前 `python check_all.py` 6/6（基线 834 项 pytest）。
+- **评审与安全**：按需加载 `review/code-review.md` L1 与 `review/security-review-checklist.md` S-11（配置与密钥）；提交前 `python check_all.py` 6/6（基线 1119 项 pytest）。

@@ -85,6 +85,7 @@ CREATE TABLE t_vehicle (
     humidity_lower    DECIMAL(6,2)    NOT NULL COMMENT '湿度滞环解除阈值L_h',
     remark            VARCHAR(255)    DEFAULT NULL COMMENT '备注',
     enterprise_id BIGINT UNSIGNED DEFAULT NULL COMMENT '所属企业主键（多租户隔离）',
+    status            VARCHAR(16)     NOT NULL DEFAULT 'idle' COMMENT '车辆状态：idle空闲/transporting运输中（分配出库自动置transporting，签收后恢复idle）',
     PRIMARY KEY (id),
     KEY idx_enterprise (enterprise_id),
     UNIQUE KEY uk_plate_no (plate_no)
@@ -135,25 +136,31 @@ CREATE TABLE t_equipment (
     KEY idx_batch (current_batch_no)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='冷链设备台账表';
 
--- 设备维保工单（FR-22 授权新增）：独立记录每次维保的完整明细，与
+-- 设备维保工单（FR-22 授权新增）：维保申请与维保结果合一，与
 -- t_equipment.maintenance_record（设备档案上的维保记录摘要）明确区分，互不覆盖。
--- 维保完成后由 service 层联动回写设备的 last_calibrated_at、校准周期并清除逾期状态。
+-- 操作员提交申请（设备 + 异常描述，状态 pending 待审核）→ 管理员审核：
+-- 办结（completed，填写维保内容/结果/维保时间/维保人/下次校准时间，并联动回写设备
+-- last_calibrated_at、校准周期）或驳回（rejected，填写审核意见）。
 CREATE TABLE t_maintenance_order (
     id                  BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
     equipment_id        BIGINT UNSIGNED NOT NULL COMMENT '关联设备主键',
-    maintenance_at      DATETIME        NOT NULL COMMENT '维保时间',
-    maintainer          VARCHAR(64)     NOT NULL COMMENT '维保人',
-    content             VARCHAR(512)    NOT NULL COMMENT '维保内容',
-    result              VARCHAR(16)     NOT NULL COMMENT '维保结果：pass/fail',
-    next_calibration_at DATETIME        NOT NULL COMMENT '下次校准时间',
-    status              VARCHAR(16)     NOT NULL DEFAULT 'completed' COMMENT '状态：pending/completed',
-    created_by          VARCHAR(64)     DEFAULT NULL COMMENT '创建人账号',
-    created_at          DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    issue               VARCHAR(512)    NOT NULL COMMENT '设备异常描述（申请时填写）',
+    applicant           VARCHAR(64)     NOT NULL COMMENT '申请人账号',
+    review_status       VARCHAR(16)     NOT NULL DEFAULT 'pending' COMMENT '审核状态：pending待审核/completed已办结/rejected驳回',
+    reviewer            VARCHAR(64)     DEFAULT NULL COMMENT '审核人账号',
+    review_comment      VARCHAR(512)    DEFAULT NULL COMMENT '审核意见',
+    reviewed_at         DATETIME        DEFAULT NULL COMMENT '审核时间',
+    maintenance_at      DATETIME        DEFAULT NULL COMMENT '维保时间（办结时填写）',
+    maintainer          VARCHAR(64)     DEFAULT NULL COMMENT '维保人（办结时填写）',
+    content             VARCHAR(512)    DEFAULT NULL COMMENT '维保内容（办结时填写）',
+    result              VARCHAR(16)     DEFAULT NULL COMMENT '维保结果：pass/fail（办结时填写）',
+    next_calibration_at DATETIME        DEFAULT NULL COMMENT '下次校准时间（办结时填写）',
+    created_at          DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '申请时间',
     enterprise_id BIGINT UNSIGNED DEFAULT NULL COMMENT '所属企业主键（多租户隔离）',
     PRIMARY KEY (id),
     KEY idx_enterprise (enterprise_id),
     KEY idx_equipment_created (equipment_id, created_at),
-    KEY idx_status_created (status, created_at)
+    KEY idx_review_status_created (review_status, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='设备维保工单表（FR-22）';
 
 CREATE TABLE t_batch (
@@ -186,6 +193,7 @@ CREATE TABLE t_transfer_record (
     operator       VARCHAR(64)     DEFAULT NULL COMMENT '操作人账号',
     created_at     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '操作时间',
     enterprise_id BIGINT UNSIGNED DEFAULT NULL COMMENT '所属企业主键（多租户隔离）',
+    route_id       BIGINT UNSIGNED DEFAULT NULL COMMENT '关联运输路线主键（出库绑定时写入，签收链路展示）',
     PRIMARY KEY (id),
     KEY idx_enterprise (enterprise_id),
     KEY idx_batch_created (batch_no, created_at)
@@ -264,6 +272,8 @@ CREATE TABLE t_transport_route (
     created_by        VARCHAR(64)     DEFAULT NULL COMMENT '创建人账号',
     created_at        DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     enterprise_id BIGINT UNSIGNED DEFAULT NULL COMMENT '所属企业主键（多租户隔离）',
+    signed_at         DATETIME        DEFAULT NULL COMMENT '签收完成时间（签收后写入）',
+    signed_by         VARCHAR(64)     DEFAULT NULL COMMENT '签收操作人账号',
     PRIMARY KEY (id),
     KEY idx_enterprise (enterprise_id),
     KEY idx_batch (batch_no),
@@ -356,6 +366,9 @@ CREATE TABLE t_enterprise (
     contact_phone  VARCHAR(32)     NOT NULL COMMENT '联系电话',
     status         TINYINT         NOT NULL DEFAULT 1 COMMENT '1=正常，0=停用',
     created_at     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    adm_serial     INT UNSIGNED    NOT NULL DEFAULT 0 COMMENT '已分配企业管理员(ADM)账号最大流水号，按角色独立从 0001 起，只增不减、永久不回收；负责人账号不占号',
+    op_serial      INT UNSIGNED    NOT NULL DEFAULT 0 COMMENT '已分配仓库操作员(OP)账号最大流水号，按角色独立从 0001 起，只增不减、永久不回收；负责人账号不占号',
+    qc_serial      INT UNSIGNED    NOT NULL DEFAULT 0 COMMENT '已分配质检员(QC)账号最大流水号，按角色独立从 0001 起，只增不减、永久不回收；负责人账号不占号',
     PRIMARY KEY (id),
     UNIQUE KEY uk_name (name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='企业表（FR-23 多租户）';
@@ -392,3 +405,25 @@ CREATE TABLE t_sms_code (
     KEY idx_phone_scene_created (phone, scene, created_at),
     KEY idx_expires (expires_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='模拟短信验证码表（FR-24）';
+
+-- 车辆温湿度调节申请单（提前申请调节车辆温湿度带，调节完成后车辆可用）：
+-- 调节中的车辆暂不可出库绑定；完成时按目标区间更新车辆档案阈值并置为 completed。
+CREATE TABLE t_vehicle_adjustment (
+    id                     BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+    vehicle_id             BIGINT UNSIGNED NOT NULL COMMENT '调节车辆档案主键',
+    batch_id               BIGINT UNSIGNED DEFAULT NULL COMMENT '关联批次主键（可选，触发调节需求的批次）',
+    target_temp_lower      DECIMAL(6,2)    NOT NULL COMMENT '目标温度滞环解除阈值 L_t（℃）',
+    target_temp_upper      DECIMAL(6,2)    NOT NULL COMMENT '目标温度告警上限 H_t（℃）',
+    target_humidity_lower  DECIMAL(6,2)    NOT NULL COMMENT '目标湿度滞环解除阈值 L_h（%）',
+    target_humidity_upper  DECIMAL(6,2)    NOT NULL COMMENT '目标湿度告警上限 H_h（%）',
+    status                 VARCHAR(16)     NOT NULL DEFAULT 'adjusting' COMMENT '状态：adjusting调节中/completed调节完成',
+    applicant              VARCHAR(64)     DEFAULT NULL COMMENT '申请人账号',
+    completed_by           VARCHAR(64)     DEFAULT NULL COMMENT '完成人账号',
+    remark                 VARCHAR(255)    DEFAULT NULL COMMENT '备注',
+    created_at             DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '申请时间',
+    completed_at           DATETIME        DEFAULT NULL COMMENT '调节完成时间',
+    enterprise_id BIGINT UNSIGNED DEFAULT NULL COMMENT '所属企业主键（多租户隔离）',
+    PRIMARY KEY (id),
+    KEY idx_enterprise (enterprise_id),
+    KEY idx_vehicle_status (vehicle_id, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='车辆温湿度调节申请单表';

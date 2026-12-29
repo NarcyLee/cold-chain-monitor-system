@@ -2,7 +2,12 @@
 
 from flask import Blueprint, request
 
-from common.constants import ROLE_ADMIN
+from common.constants import (
+    ROLE_ADMIN,
+    ROLE_ENTERPRISE_ADMIN,
+    ROLE_ENTERPRISE_OWNER,
+    ROLE_INSPECTOR,
+)
 from common.jwt_util import extract_token
 from common.paging import parse_paging
 from common.resp import page_result, success
@@ -10,11 +15,28 @@ from service import archive_service, auth_service
 
 archive_bp = Blueprint("archive", __name__, url_prefix="/api")
 
+# 档案维护（新增/编辑车辆、冷库）：所有企业的负责人、企业管理员均具备完整权限，
+# ROLE_ADMIN 保留为历史兼容；操作员、质检员不在白名单，越权由 auth_service 拦截。
+_ARCHIVE_MANAGER_ROLES = [
+    ROLE_ENTERPRISE_OWNER,
+    ROLE_ENTERPRISE_ADMIN,
+    ROLE_ADMIN,
+]
+
 
 def _current_admin():
-    """从 token 解析当前管理员，角色校验由 auth_service 完成。"""
+    """从 token 解析当前档案维护人，显式放行企业负责人/企业管理员/兼容管理员。"""
     payload = auth_service.check_permission(
-        extract_token(request.headers.get("Authorization")), [ROLE_ADMIN]
+        extract_token(request.headers.get("Authorization")), _ARCHIVE_MANAGER_ROLES
+    )
+    return payload["username"]
+
+
+def _current_vehicle_reader():
+    """车辆档案只读查询：企业负责人/企业管理员/管理员可维护，质检员只读查看，操作员不可用（兼容基线约束）。"""
+    payload = auth_service.check_permission(
+        extract_token(request.headers.get("Authorization")),
+        _ARCHIVE_MANAGER_ROLES + [ROLE_INSPECTOR],
     )
     return payload["username"]
 
@@ -57,8 +79,8 @@ def update_cold_storage(archive_id):
 
 @archive_bp.get("/vehicles")
 def list_vehicles():
-    """冷链车辆档案列表；同样仅管理员可查看。"""
-    _current_admin()
+    """冷链车辆档案列表：管理员/企业负责人/企业管理员可维护，质检员只读查看。"""
+    _current_vehicle_reader()
     page, page_size = parse_paging(request.args)
     items = archive_service.list_vehicles(request.args, page, page_size)
     return page_result(

@@ -15,7 +15,7 @@
 | L2 变更级评审 | 新增/修改接口、字段、页面 | `code-review.md` 第 3 节 + `doc-consistency-checklist.md` | 接口/字段同步、统计口径、权限白名单 |
 | L3 规则级评审 | 触碰 BR-01～BR-05 或 FR-22 联动规则 | `code-review.md` 第 4 节 | 滞环枚举、原子确认、备注强制、阈值三级优先级、维保联动 |
 | L4 安全级评审 | 涉及鉴权、SQL、配置、外部输入、代理配置 | `security-review-checklist.md` | 参数化查询、权限边界、密钥、提示词注入 |
-| 文档一致性专项 | 批量文档口径同步、版本验收 | `doc-consistency-checklist.md` | 77 接口 / 19 蓝图 / 18 表 / 18 页面 / 834 pytest 基线 |
+| 文档一致性专项 | 批量文档口径同步、版本验收 | `doc-consistency-checklist.md` | 100 接口 / 23 蓝图 / 22 表 / 24 页面（移动端 26 页面）/ 1119 pytest 基线 |
 
 > 按需加载原则：仅加载与本次改动相关的清单区块，不强行通读全部文档；L1 为每次提交必做，L2～L4 按触发条件叠加。
 
@@ -32,15 +32,15 @@
 
 | 基线项 | 当前值 |
 | --- | --- |
-| 业务蓝图 | 19 个（`cold_chain/route/` 业务蓝图） |
-| HTTP 接口 | 77 个（接口 1～77，含 FR-22 维保工单 73～77） |
-| 数据表 | 18 张（含 `t_maintenance_order`、`t_quality_photo` 等） |
-| Web 页面 | 18 个（P01～P18，含 P18 维保工单页） |
-| 自动化 pytest | 834 项（含 `test_maintenance.py` 24 项） |
+| 业务蓝图 | 23 个（`cold_chain/route/` 业务蓝图） |
+| HTTP 接口 | 100 个（接口 1～100，含 FR-22 维保工单 73～77、FR-23/FR-24 企业多租户与验证码登录 78～93、批次流转流水线 94～97、车辆温湿度调节 98～100） |
+| 数据表 | 22 张（含 `t_maintenance_order`、`t_quality_photo`、`t_enterprise`、`t_enterprise_invite`、`t_sms_code` 等） |
+| 页面 | Web 24 页（P01～P24）+ UniApp 移动端 26 页面 |
+| 自动化 pytest | 1119 项（含 `test_maintenance.py` 34 项、`test_tenant.py` 52 项、`test_sms_auth.py` 45 项等） |
 | 覆盖率 | 89.11%（`coverage.xml` line-rate） |
 | 一键门禁 | `python check_all.py` 6/6 全绿 |
 | 核心业务规则 | BR-01 滞环、BR-02 质检备注、BR-03 权限、BR-04 流转、BR-05 原始数据保护 |
-| 授权新增边界 | FR-13～FR-22（均人工授权，见 `AGENTS.md` 第 2 章） |
+| 授权新增边界 | FR-13～FR-24（均人工授权，见 `AGENTS.md` 第 2 章） |
 
 ## 5. 与相关文档的关系
 

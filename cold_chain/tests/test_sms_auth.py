@@ -20,6 +20,7 @@ from common.constants import (
     MUST_CHANGE_YES,
     ROLE_ADMIN,
     ROLE_ENTERPRISE_ADMIN,
+    ROLE_ENTERPRISE_OWNER,
     ROLE_OPERATOR,
     SMS_SCENE_BIND_PHONE,
     SMS_SCENE_LOGIN,
@@ -687,7 +688,7 @@ def test_register_enterprise_admin_must_change_flag(monkeypatch):
             "contact_phone": "13800138000",
         }
     )
-    assert created[0]["role"] == ROLE_ENTERPRISE_ADMIN
+    assert created[0]["role"] == ROLE_ENTERPRISE_OWNER
     assert created[0]["must_change"] == MUST_CHANGE_YES
 
 

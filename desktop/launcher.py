@@ -6,12 +6,14 @@
    - 若存在 config.ini / 环境变量配置，按外部 MySQL 配置启动；
    - 否则自动使用本机 MySQL 的 mysqld 在应用目录初始化并拉起私有演示实例
      （免手动填写数据库密码），自动建库建表并写入演示数据；
-   - 已存在的演示库不会重复清空，仅缺失表或缺少账号时自动初始化；
+   - 已存在的演示库不会重复清空，仅缺失表、缺少关键结构列（旧版表结构）或缺少账号时自动初始化；
 3. 启动内嵌 Flask 服务后直接打开 Web 登录页（http://127.0.0.1:<端口>/login）；
 4. 保留本地控制台页面（默认不自动打开，用于重置演示库/退出程序）。
 
 配置、上传、日志、私有 MySQL 数据目录全部落在 exe 同目录，避免写入临时
-解压目录；业务规则、权限与 88 个接口保持原样。
+解压目录；业务规则、权限与浏览器端全部 100 个 API 接口、22 张表保持原样。
+桌面端仅为本地 Web 服务的便捷载体，页面、静态资源、数据库脚本与初始化逻辑
+直接复用 cold_chain 源码，不另起实现。
 """
 
 import argparse
@@ -46,7 +48,21 @@ DEFAULT_VALUES = {
 EMBEDDED_STATE_FILE = ".coldtrace-local-mysql.json"
 EMBEDDED_DATA_DIR = "mysql_data"
 EMBEDDED_PORT_START = 33306
-EXPECTED_TABLE_COUNT = 21
+EXPECTED_TABLE_COUNT = 22
+# 浏览器端关键结构列：旧版演示库（如仍为 t_enterprise.next_serial 或旧维保表）
+# 缺列时视为未就绪，由启动器自动重建演示库，避免带病启动后接口报未知列
+REQUIRED_SCHEMA_COLUMNS = {
+    "t_user": ("enterprise_id", "nickname", "phone", "must_change"),
+    "t_enterprise": ("adm_serial", "op_serial", "qc_serial"),
+    "t_maintenance_order": (
+        "issue",
+        "applicant",
+        "review_status",
+        "reviewer",
+        "review_comment",
+        "reviewed_at",
+    ),
+}
 
 # Windows 下隐藏子进程控制台窗口（非 Windows 环境为 0）
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -901,8 +917,25 @@ def _prepare_runtime(app_dir, config_path, explicit_config=None):
         return values, None
 
 
+def _missing_schema_columns(conn, database):
+    """返回缺失的关键结构列（表名 -> 列名列表）；空字典表示结构就绪。"""
+    missing = {}
+    with conn.cursor() as cursor:
+        for table, columns in REQUIRED_SCHEMA_COLUMNS.items():
+            cursor.execute(
+                "SELECT COLUMN_NAME FROM information_schema.columns "
+                "WHERE table_schema = %s AND table_name = %s",
+                (database, table),
+            )
+            present = {row[0] for row in cursor.fetchall()}
+            lost = [column for column in columns if column not in present]
+            if lost:
+                missing[table] = lost
+    return missing
+
+
 def _database_ready(values):
-    """检查目标演示库是否存在、21 张表齐全且已有账号数据。"""
+    """检查目标演示库是否存在、22 张表齐全、关键列匹配且已有账号数据。"""
     import pymysql
 
     kwargs = {
@@ -927,6 +960,9 @@ def _database_ready(values):
             )
             if int(cursor.fetchone()[0]) < EXPECTED_TABLE_COUNT:
                 return False
+        if _missing_schema_columns(conn, values["database"]):
+            return False
+        with conn.cursor() as cursor:
             try:
                 cursor.execute("SELECT COUNT(*) FROM t_user")
                 return int(cursor.fetchone()[0]) > 0
@@ -937,7 +973,7 @@ def _database_ready(values):
 
 
 def _initialize_database(app_dir):
-    """建库、建 21 张表并预置演示账号/档案/字典；返回数据库名。
+    """建库、建 22 张表并预置演示账号/档案/字典；返回数据库名。
 
     调用前须已通过 config.load_config 加载当前 config.ini；仅作用于名称含
     demo 或 test 的库（由 init_env._assert_demo_database 安全护栏保证）。
@@ -1059,7 +1095,7 @@ def _render_control_page(app_url, db_ready, db_message):
   }
   document.getElementById("c-init").addEventListener("click", function () {
     var confirmed = window.confirm(
-      "将删除并重建演示数据库中的 20 张表，并预置演示账号、档案与字典。是否继续？"
+      "将删除并重建演示数据库中的 22 张表，并预置演示账号、档案与字典。是否继续？"
     );
     if (!confirmed) { return; }
     var button = this;
@@ -1162,15 +1198,32 @@ def _run_self_test(app_dir):
         config_module.validate_config()
         app = _create_app()
         client = app.test_client()
+        # 覆盖浏览器端全部 24 个页面路由（与 page_bp 对齐）与关键静态资源
         checks = (
             ("/login", 200, "游客预览"),
-            ("/enterprise-register", 200, "企业注册"),
-            ("/employee-register", 200, "员工注册"),
-            ("/forgot-password", 200, "忘记密码"),
-            ("/force-change", 200, "首次登录"),
-            ("/profile", 200, "个人中心"),
-            ("/invites", 200, "邀请码"),
-            ("/maintenance", 200, "维保工单"),
+            ("/accounts", 200, None),
+            ("/archives", 200, None),
+            ("/batches", 200, None),
+            ("/dashboard", 200, None),
+            ("/equipment", 200, None),
+            ("/monitor", 200, None),
+            ("/alarms", 200, None),
+            ("/quality", 200, None),
+            ("/trace", 200, None),
+            ("/routes", 200, None),
+            ("/notifications", 200, None),
+            ("/thresholds", 200, None),
+            ("/statistics", 200, None),
+            ("/audit", 200, None),
+            ("/dictionary", 200, None),
+            ("/gateway", 200, None),
+            ("/maintenance", 200, "提交维保申请"),
+            ("/enterprise-register", 200, None),
+            ("/employee-register", 200, None),
+            ("/invites", 200, None),
+            ("/profile", 200, None),
+            ("/forgot-password", 200, None),
+            ("/force-change", 200, None),
             ("/static/guest-preview.html", 200, "ColdTrace"),
             ("/static/css/app.css", 200, None),
             (
@@ -1182,6 +1235,11 @@ def _run_self_test(app_dir):
             ("/static/js/pages/forgot-password.js", 200, "reset-password"),
             ("/static/js/pages/force-change.js", 200, "force-change"),
             ("/static/js/pages/profile.js", 200, "phone"),
+            ("/static/js/pages/batches.js", 200, "dispatch"),
+            ("/static/js/pages/maintenance.js", 200, "review_status"),
+            ("/static/js/pages/archives.js", 200, None),
+            ("/static/js/pages/routes.js", 200, None),
+            ("/static/js/pages/trace.js", 200, "pipeline"),
             ("/static/img/default-avatar.svg", 200, None),
         )
         for path, expected, keyword in checks:
@@ -1192,10 +1250,18 @@ def _run_self_test(app_dir):
             )
             ok = ok and passed
             lines.append("%-52s status=%s passed=%s" % (path, resp.status_code, passed))
-        # 自检初始化模块、sqlite 私有库辅助函数是否随包可导入
+        # 自检初始化模块、dispatch/vehicle_adjustment/maintenance 分层模块是否随包可导入
         import init_env  # noqa: F401 - 验证打包包含初始化模块
 
-        lines.append("init_env import: passed=True")
+        from route import (  # noqa: F401 - 校验维保工单等分层模块随包
+            dispatch_bp,
+            maintenance_bp,
+            vehicle_adjustment_bp,
+        )
+
+        lines.append(
+            "init_env & dispatch/vehicle_adjustment/maintenance import: passed=True"
+        )
         # 校验内嵌窗口依赖（pywebview + WebView2 后端）随包可导入
         import webview  # noqa: F401 - 验证打包包含 pywebview
         from webview.platforms import edgechromium  # noqa: F401
@@ -1244,6 +1310,27 @@ def _run_auto_test(app_dir):
         lines.append("auto init database: ok=%s message=%s" % (db_ok, db_msg))
         if not db_ok:
             raise RuntimeError(db_msg)
+        # 校验新建演示库含浏览器端最新结构列（按角色流水号列、维保审核字段）
+        import pymysql
+
+        conn = pymysql.connect(
+            host="127.0.0.1",
+            port=int(handle["port"]),
+            user="root",
+            password=handle["password"],
+            database="cold_chain_demo",
+            charset="utf8mb4",
+            connect_timeout=5,
+        )
+        try:
+            missing = _missing_schema_columns(conn, "cold_chain_demo")
+        finally:
+            conn.close()
+        schema_ok = not missing
+        lines.append(
+            "schema columns (serial/maintenance) passed=%s missing=%s"
+            % (schema_ok, missing or "none")
+        )
         app = _create_app()
         client = app.test_client()
         login_page = client.get("/login")
@@ -1309,6 +1396,34 @@ def _run_auto_test(app_dir):
         lines.append(
             "GET /forgot-password & /force-change (FR-24) passed=%s" % pages_ok
         )
+        # 派车调度 / 车辆温湿度调节（批次流转流水线）只读接口自检
+        avail = client.get(
+            "/api/vehicles/available", headers={"Authorization": "Bearer " + token}
+        )
+        avail_body = avail.get_json() or {}
+        avail_ok = avail.status_code == 200 and avail_body.get("code") == 0
+        lines.append(
+            "GET /api/vehicles/available (dispatch) code=%s" % avail_body.get("code")
+        )
+        adjust = client.get(
+            "/api/vehicle-adjustments", headers={"Authorization": "Bearer " + token}
+        )
+        adjust_body = adjust.get_json() or {}
+        adjust_ok = adjust.status_code == 200 and adjust_body.get("code") == 0
+        lines.append(
+            "GET /api/vehicle-adjustments (vehicle-adjustment) code=%s"
+            % adjust_body.get("code")
+        )
+        # FR-22 维保工单（申请 + 审核合一）只读列表自检
+        orders = client.get(
+            "/api/maintenance/orders", headers={"Authorization": "Bearer " + token}
+        )
+        orders_body = orders.get_json() or {}
+        orders_ok = orders.status_code == 200 and orders_body.get("code") == 0
+        lines.append(
+            "GET /api/maintenance/orders (maintenance) code=%s"
+            % orders_body.get("code")
+        )
         ok = (
             login_page.status_code == 200
             and "游客预览" in login_page.get_data(as_text=True)
@@ -1319,6 +1434,10 @@ def _run_auto_test(app_dir):
             and sms_ok
             and freq_ok
             and pages_ok
+            and avail_ok
+            and adjust_ok
+            and schema_ok
+            and orders_ok
         )
     except Exception as exc:  # noqa: BLE001 - 自检需输出完整异常
         ok = False
@@ -1366,11 +1485,25 @@ def _run_headless(args, resource_dir, app_dir):
         return 1
 
 
+def _refresh_shell_icon_cache():
+    """通知 Windows 外壳刷新图标缓存，避免 exe/快捷方式换图标后仍显示旧图。"""
+    try:
+        import ctypes
+
+        # SHCNE_ASSOCCHANGED=0x08000000, SHCNF_IDLIST=0x0000
+        ctypes.windll.shell32.SHChangeNotify(0x08000000, 0x0000, None, None)
+    except Exception:  # noqa: BLE001 - 刷新失败不影响主程序
+        pass
+
+
 def _create_desktop_shortcut(app_dir):
-    """在桌面生成 ColdTrace.lnk 快捷方式（幂等，已存在则跳过）。
+    """在桌面生成或刷新 ColdTrace.lnk 快捷方式（幂等，已存在则校验并按需更新）。
 
     仅使用 pywin32（WScript.Shell COM），不依赖 tkinter；打包后指向 exe 自身，
-    源码模式指向当前 Python 解释器与 launcher.py。返回快捷方式路径或 None。
+    源码模式指向当前 Python 解释器与 launcher.py。已存在的快捷方式会核对
+    Targetpath 与 IconLocation，若与当前 exe 不一致（如重建 exe 换了图标、
+    旧快捷方式指向旧路径）则更新并刷新外壳图标缓存，避免桌面仍显示旧图标。
+    返回快捷方式路径或 None。
     """
     exe_path = Path(sys.executable).resolve()
     frozen = bool(getattr(sys, "frozen", False))
@@ -1381,22 +1514,29 @@ def _create_desktop_shortcut(app_dir):
         launcher_path = Path(__file__).resolve()
         arguments = '"%s"' % launcher_path
         work_dir = str(launcher_path.parent)
+    icon_location = "%s,0" % target
     try:
         import win32com.client
 
         shell = win32com.client.Dispatch("WScript.Shell")
         desktop = Path(str(shell.SpecialFolders("Desktop")))
         lnk_path = desktop / ("%s.lnk" % APP_TITLE)
-        if lnk_path.exists():
-            return str(lnk_path)
         shortcut = shell.CreateShortCut(str(lnk_path))
+        if lnk_path.exists() and (
+            str(shortcut.Targetpath) == target
+            and str(shortcut.IconLocation) == icon_location
+        ):
+            # 路径与图标串一致，但仍刷新外壳图标缓存（exe 图标资源本身可能已更新）
+            _refresh_shell_icon_cache()
+            return str(lnk_path)
         shortcut.Targetpath = target
         shortcut.Arguments = arguments
         shortcut.WorkingDirectory = work_dir
         shortcut.Description = "ColdTrace 冷链两段溯源监测系统"
-        shortcut.IconLocation = "%s,0" % target
+        shortcut.IconLocation = icon_location
         shortcut.save()
-        _write_error_log(app_dir, "桌面快捷方式已生成：%s" % lnk_path)
+        _refresh_shell_icon_cache()
+        _write_error_log(app_dir, "桌面快捷方式已生成/刷新：%s" % lnk_path)
         return str(lnk_path)
     except Exception as exc:  # noqa: BLE001 - 快捷方式失败不影响主程序
         _write_error_log(app_dir, "桌面快捷方式生成失败：%s" % exc)

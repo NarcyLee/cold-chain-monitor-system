@@ -8,7 +8,11 @@
 
   var App = window.App;
   var user = window.session.get_user();
-  var is_admin = user.role === "admin";
+  // 设备台账维护：系统管理员、企业管理员、企业负责人可见；其余角色只读
+  var is_admin =
+    user.role === "admin" ||
+    user.role === "enterprise_admin" ||
+    user.role === "enterprise_owner";
   var PAGE_SIZE = 10;
   var state = { page: 1, code: "", name: "", device_type: "", status: "" };
   var edit_modal = null;

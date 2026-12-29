@@ -26,7 +26,12 @@
       <div class="mb-3">
         <label class="form-label" for="staff-username">账号</label>
         <input class="form-control" id="staff-username" name="username" type="text"
-               maxlength="32" autocomplete="username" placeholder="字母开头，3~32 位" required>
+               readonly placeholder="注册成功后由系统自动生成（企业ID_角色标识_4位流水号）">
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="staff-nickname">昵称（可选）</label>
+        <input class="form-control" id="staff-nickname" name="nickname" type="text"
+               maxlength="64" placeholder="允许重复，不填默认与自动账号一致">
       </div>
       <div class="mb-3">
         <label class="form-label" for="staff-password">密码</label>

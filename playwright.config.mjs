@@ -9,8 +9,41 @@
  */
 
 import { defineConfig } from "@playwright/test";
+import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+
+// 离线/受限网络兼容：仅当 Playwright 期望版本的 chromium 未安装时，
+// 回退到本机已安装的最高版本 chromium；联网环境已装期望版本时不干预默认行为。
+// 不改任何测试用例或断言，仅保障 E2E 运行环境可用。
+function chromiumExecutableFallback() {
+  const dir = path.join(os.homedir(), "AppData", "Local", "ms-playwright");
+  let expected = null;
+  try {
+    const manifest = JSON.parse(
+      fs.readFileSync(path.resolve("node_modules/playwright-core/browsers.json"), "utf8")
+    );
+    const entry = manifest.browsers.find((b) => b.name === "chromium");
+    if (entry) expected = "chromium-" + entry.revision;
+  } catch {
+    return undefined;
+  }
+  if (expected && fs.existsSync(path.join(dir, expected))) {
+    return undefined;
+  }
+  if (!fs.existsSync(dir)) return undefined;
+  const installed = fs
+    .readdirSync(dir)
+    .filter((n) => /^chromium-\d+$/.test(n))
+    .sort((a, b) => Number(b.split("-")[1]) - Number(a.split("-")[1]));
+  for (const name of installed) {
+    const exe = path.join(dir, name, "chrome-win", "chrome.exe");
+    if (fs.existsSync(exe)) return exe;
+  }
+  return undefined;
+}
+
+const exeFallback = chromiumExecutableFallback();
 
 export default defineConfig({
   testDir: "./e2e",
@@ -27,6 +60,7 @@ export default defineConfig({
     trace: "off",
     screenshot: "off",
     viewport: { width: 1366, height: 768 },
+    ...(exeFallback ? { launchOptions: { executablePath: exeFallback } } : {}),
   },
   reporter: [["list"]],
 });

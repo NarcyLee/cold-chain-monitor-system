@@ -2,10 +2,11 @@
 
 import re
 
-from common.constants import INVITE_TARGET_ROLES
+from common.constants import INVITE_TARGET_ROLES, OWNER_INVITE_TARGET_ROLES
 from common.exception import InvalidRoleError, ValidationError
 from common.validators import (
     optional_positive_int,
+    optional_text,
     require_length,
     require_one_of,
     validate_username,
@@ -17,9 +18,10 @@ _PHONE_PATTERN = re.compile(r"^[0-9+\-\s]{5,32}$")
 
 
 class EnterpriseRegisterDTO(BaseDTO):
-    """企业注册：企业名称 + 联系人 + 联系电话（admin_username/admin_password 可选）。
+    """企业注册：企业名称 + 联系人 + 联系电话（admin_username/admin_password 自定义可选）。
 
-    不传管理员账号密码时由服务层自动生成企业超级管理员账号并返回初始凭据。
+    负责人账号允许注册时自定义；未填时由服务层沿用兼容兜底生成
+    ent<企业ID>admin，不纳入成员自动编码规则、不占用成员流水号。
     """
 
     def __init__(
@@ -59,7 +61,11 @@ class EnterpriseRegisterDTO(BaseDTO):
 
 
 class InviteCreateDTO(BaseDTO):
-    """生成邀请码：目标角色（operator/inspector）+ 有效期小时数（1~720，默认 24）。"""
+    """生成邀请码：目标角色（企业管理员/操作员/质检员）+ 有效期小时数（1~720，默认 24）。
+
+    负责人可生成企业管理员、操作员、质检员邀请码；企业管理员仅可生成操作员、
+    质检员邀请码，角色范围由 service 按当前登录人角色二次强制校验。
+    """
 
     def __init__(self, target_role, expires_hours):
         self.target_role = target_role
@@ -70,7 +76,7 @@ class InviteCreateDTO(BaseDTO):
         target_role = require_one_of(
             data.get("target_role"),
             "目标角色",
-            INVITE_TARGET_ROLES,
+            OWNER_INVITE_TARGET_ROLES,
             error_factory=InvalidRoleError,
         )
         raw_hours = data.get("expires_hours")
@@ -86,20 +92,21 @@ class InviteCreateDTO(BaseDTO):
 
 
 class EmployeeRegisterDTO(BaseDTO):
-    """员工注册：账号 + 密码 + 邀请码 + 企业名称（无邀请码不能注册普通员工账号）。
+    """员工邀请注册：密码 + 邀请码 + 企业名称 + 可选昵称（账号由后端自动生成）。
 
+    不再接收客户端自定义账号：后端按「E<企业ID>_<角色标识>_<4位流水号>」自动生成，
+    流水号永久不回收；昵称可选且允许重复（不唯一，未填默认同自动账号）。
     企业名称须与邀请码所属企业一致（service 层校验，不一致 9111）。
     """
 
-    def __init__(self, username, password, invite_code, enterprise_name):
-        self.username = username
+    def __init__(self, password, invite_code, enterprise_name, nickname):
         self.password = password
         self.invite_code = invite_code
         self.enterprise_name = enterprise_name
+        self.nickname = nickname
 
     @classmethod
     def parse(cls, data):
-        username = validate_username(data.get("username"))
         password = require_length(data.get("password"), "密码", min_len=8, max_len=64)
         invite_code = require_length(
             data.get("invite_code"), "邀请码", min_len=1, max_len=64
@@ -107,7 +114,8 @@ class EmployeeRegisterDTO(BaseDTO):
         enterprise_name = require_length(
             data.get("enterprise_name"), "企业名称", min_len=2, max_len=128
         )
-        return cls(username, password, invite_code, enterprise_name)
+        nickname = optional_text(data.get("nickname"), max_len=64)
+        return cls(password, invite_code, enterprise_name, nickname)
 
 
 class MemberUpdateDTO(BaseDTO):

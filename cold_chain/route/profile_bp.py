@@ -11,6 +11,7 @@ from flask import Blueprint, request, send_from_directory
 from common.constants import (
     ROLE_ADMIN,
     ROLE_ENTERPRISE_ADMIN,
+    ROLE_ENTERPRISE_OWNER,
     ROLE_INSPECTOR,
     ROLE_OPERATOR,
 )
@@ -24,7 +25,13 @@ profile_bp = Blueprint("profile", __name__, url_prefix="/api")
 # 头像静态资源访问：非 /api 业务接口，不计入接口数；send_from_directory 防路径穿越
 avatar_static_bp = Blueprint("avatar_static", __name__)
 
-_ALL_ROLES = [ROLE_ADMIN, ROLE_OPERATOR, ROLE_INSPECTOR, ROLE_ENTERPRISE_ADMIN]
+_ALL_ROLES = [
+    ROLE_ADMIN,
+    ROLE_OPERATOR,
+    ROLE_INSPECTOR,
+    ROLE_ENTERPRISE_ADMIN,
+    ROLE_ENTERPRISE_OWNER,
+]
 
 
 @avatar_static_bp.get("/uploads/avatars/<path:filename>")

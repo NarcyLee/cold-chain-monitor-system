@@ -177,10 +177,29 @@
           <label class="form-label" for="outbound-location">目的地</label>
           <input class="form-control" id="outbound-location">
         </div>
+        <hr class="my-3">
+        <div class="mb-3">
+          <label class="form-label" for="dispatch-vehicle">空闲车辆（出库调度）</label>
+          <select class="form-select" id="dispatch-vehicle"></select>
+          <div class="form-text" id="dispatch-vehicle-hint">仅显示本企业空闲车辆；同一车辆同一时间只能绑定一个在运批次。</div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="dispatch-origin">运输起点</label>
+          <input class="form-control" id="dispatch-origin">
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="dispatch-destination">运输终点</label>
+          <input class="form-control" id="dispatch-destination">
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="dispatch-waypoints">途经点</label>
+          <input class="form-control" id="dispatch-waypoints" placeholder="多个途经点以逗号分隔">
+        </div>
       </div>
       <div class="modal-footer">
         <button class="btn btn-secondary" type="button" data-bs-dismiss="modal">取消</button>
         <button class="btn btn-primary" type="button" id="outbound-submit">确认出库</button>
+        <button class="btn btn-outline-primary" type="button" id="dispatch-submit">确认出库并调度车辆</button>
       </div>
     </div>
   </div>

@@ -1,11 +1,12 @@
 <template>
   <view class="container">
-    <view class="card">
+    <view v-if="can_submit" class="card">
       <view class="card-title">提交质检</view>
       <view class="scan-row">
         <input v-model="form.batch_no" class="field scan-input" placeholder="批次编号（可扫码填充）" />
         <button class="btn-scan" @click="scan_batch">扫码</button>
       </view>
+      <view class="link" @click="go_trace">查看批次全量信息 ›</view>
       <view v-if="scanned_info" class="scanned-card">
         <view class="row">
           <text class="row-label">品名</text>
@@ -94,31 +95,39 @@
       </view>
     </view>
 
-    <view v-for="item in list" :key="item.id" class="card">
-      <view class="row">
-        <text class="row-label">批次</text>
-        <text>{{ item.batch_no }}</text>
+    <view class="card">
+      <view class="card-title">质检单记录（{{ total }}）</view>
+      <button v-if="can_export_pdf" size="mini" @click="export_pdf">导出质检报告PDF</button>
+      <view v-for="item in list" :key="item.id" class="item">
+        <view class="row">
+          <text class="row-label">批次</text>
+          <text>{{ item.batch_no }}</text>
+        </view>
+        <view class="row">
+          <text class="row-label">结论</text>
+          <text>{{ quality_result_text(item.result) }}</text>
+        </view>
+        <view class="row">
+          <text class="row-label">备注</text>
+          <text>{{ item.remark || '-' }}</text>
+        </view>
+        <view class="row">
+          <text class="row-label">质检员</text>
+          <text>{{ item.inspector || '-' }}</text>
+        </view>
+        <view class="row">
+          <text class="row-label">提交时间</text>
+          <text>{{ format_datetime(item.created_at) }}</text>
+        </view>
       </view>
-      <view class="row">
-        <text class="row-label">结论</text>
-        <text>{{ quality_result_text(item.result) }}</text>
-      </view>
-      <view class="row">
-        <text class="row-label">备注</text>
-        <text>{{ item.remark || '-' }}</text>
-      </view>
-      <view class="row">
-        <text class="row-label">提交时间</text>
-        <text>{{ format_datetime(item.created_at) }}</text>
-      </view>
+      <view v-if="!list.length" class="empty">暂无质检记录</view>
+      <view class="pager"><button size="mini" :disabled="page <= 1" @click="load(page - 1)">上一页</button><text>第 {{ page }} 页</text><button size="mini" :disabled="page * size >= total" @click="load(page + 1)">下一页</button></view>
     </view>
-
-    <view v-if="!list.length" class="empty">暂无质检记录</view>
   </view>
 </template>
 
 <script>
-import { api, get_base_url } from "@/utils/request.js";
+import { api, get_base_url, get_user } from "@/utils/request.js";
 import {
   batch_status_text,
   format_datetime,
@@ -146,12 +155,23 @@ import {
 
 export default {
   data() {
+    const user = get_user() || {};
+    const can_submit = user.role === "inspector" || user.role === "enterprise_owner";
+    const can_export_pdf =
+      user.role === "admin" ||
+      user.role === "enterprise_admin" ||
+      user.role === "enterprise_owner";
     return {
       form: { batch_no: "", result: "pass", remark: "" },
       result_index: 0,
       result_options: ["合格", "不合格"],
       result_values: ["pass", "fail"],
+      page: 1,
+      size: 10,
+      total: 0,
       list: [],
+      can_submit,
+      can_export_pdf,
       scanned_info: null,
       // 离线队列：本地缓存 + 网络恢复补传，复用现有质检提交接口
       offline_queue: [],
@@ -197,7 +217,7 @@ export default {
     }
   },
   onShow() {
-    this.load();
+    this.load(1);
     this.refresh_queue();
   },
   methods: {
@@ -210,7 +230,7 @@ export default {
       this.queue_stats = getQueueStats(uni);
     },
     go_threshold() {
-      uni.navigateTo({ url: "/pages/threshold/threshold" });
+      uni.navigateTo({ url: "/pages/thresholds/thresholds" });
     },
     async scan_batch() {
       // #ifdef H5
@@ -221,6 +241,7 @@ export default {
       // #ifndef H5
       // 扫码质检：调用设备扫码 → 解析批次编号 → 精确查询批次 → 填充表单。
       // 解析/归一化逻辑在 utils/scan.js，便于单测；失败仅提示，不改动已有数据。
+      // eslint-disable-next-line no-unreachable
       uni.scanCode({
         onlyFromCamera: false,
         success: async (scanRes) => {
@@ -271,7 +292,7 @@ export default {
         await api.post("/quality-checks", payload);
         uni.showToast({ title: "提交成功", icon: "success" });
         this.clear_form();
-        this.load();
+        this.load(1);
       } catch (err) {
         const code = err && err.code;
         if (isRetryableError(code)) {
@@ -314,7 +335,7 @@ export default {
               title: "已补传 " + summary.succeeded + " 条离线记录",
               icon: "success",
             });
-            this.load();
+            this.load(this.page);
           }
         }
       } finally {
@@ -409,13 +430,43 @@ export default {
     photo_url(filePath) {
       return photoUrl(filePath, get_base_url());
     },
-    async load() {
+    async load(page) {
+      this.page = page || 1;
       try {
-        const data = await api.get("/quality-checks", { page: 1, page_size: 20 });
+        const data = await api.get("/quality-checks", { page: this.page, page_size: this.size });
         this.list = data.list || [];
+        this.total = data.total || 0;
       } catch (err) {
         uni.showToast({ title: (err && err.message) || "加载失败", icon: "none" });
       }
+    },
+    go_trace() {
+      const no = String(this.form.batch_no || "").trim();
+      uni.navigateTo({
+        url: "/pages/trace/trace" + (no ? "?batch_no=" + encodeURIComponent(no) : ""),
+      });
+    },
+    export_pdf() {
+      uni.showModal({
+        title: "导出质检报告 PDF",
+        editable: true,
+        placeholderText: "请输入批次编号（必填）",
+        content: String(this.form.batch_no || ""),
+        success: async (res) => {
+          if (!res.confirm) return;
+          const no = String(res.content || "").trim();
+          if (!no) {
+            uni.showToast({ title: "请输入批次编号", icon: "none" });
+            return;
+          }
+          try {
+            await api.download("/reports/quality/pdf", { batch_no: no }, "quality-report.pdf");
+            uni.showToast({ title: "质检报告已开始下载", icon: "success" });
+          } catch (err) {
+            uni.showToast({ title: (err && err.message) || "导出失败", icon: "none" });
+          }
+        },
+      });
     },
   },
 };

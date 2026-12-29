@@ -11,7 +11,7 @@
 | 静态检查 | `ruff check --no-cache .` | 0 error（E/W/F/I/N，E501 交给 black） |
 | 格式检查 | `black --check .` | 无文件需重写 |
 | 导入排序 | `isort --check-only .` | 无导入顺序错误 |
-| 自动化测试 | `python -m pytest -q` | 834 项全通过，基线零回归 |
+| 自动化测试 | `python -m pytest -q` | 1119 项全通过，基线零回归 |
 | 前端校验 | `npm run lint` | ESLint + htmlhint 全通过 |
 | 一键门禁 | `python check_all.py` | 6/6 PASS |
 
@@ -28,7 +28,7 @@
 | 类名 / 常量 | `PascalCase` / 大写 `SNAKE_CASE` | NFR-07 |
 | 文件命名 | 全小写、模块名与职责对应；前端脚本与模板同名 | 页面规划说明书第 7 章 |
 | 中文注释 | 关键函数、业务规则、算法分支有中文详细注释；标注需求编号（BR-01 等） | NFR-07 / NFR-11 |
-| 基线零回归 | 本次改动未导致原有 834 项 pytest 任一项失败 | `AGENTS.md` 约束 |
+| 基线零回归 | 本次改动未导致原有 1119 项 pytest 任一项失败 | `AGENTS.md` 约束 |
 
 ## 3. L2 变更级评审（新增/修改接口、字段、页面）
 
@@ -70,7 +70,7 @@
 
 ## 6. 评审通过标准
 
-1. `python check_all.py` 6/6 全通过，834 项 pytest 零回归。
+1. `python check_all.py` 6/6 全通过，1119 项 pytest 零回归。
 2. L1 必检项无 P0/P1 缺陷；L2/L3 按本次变更类型叠加检查且无 P0/P1 缺陷。
 3. 本次改动涉及的文档同步项全部完成，统计口径与 `review/README.md` 第 4 节一致。
 4. P0/P1 缺陷已修复并复评确认，P2 已记录处理方式，评审记录填写完整。
